@@ -1,5 +1,3 @@
-/* Cross builds link without Apple framework tbd stubs; load them globally so
-   undefined framework symbols in the other C objects resolve at call time. */
 #if !__has_include(<AudioToolbox/AudioToolbox.h>)
 #include <dlfcn.h>
 

@@ -73,7 +73,7 @@ priv fn screen(s: core.State) -> tui.TestApp<core.Msg> {
 test "a song is put next from its options and the queue is reordered by keys" {
     provide { std.sys.Host } {
         let s = seed_demo_state("fixtures")
-        press(mut s, terminal.KEY_ENTER, 0)
+        core.on(mut s, .PlayListAt { tracks: s.visible_tracks(), at: 0 })
         let was = s.queue.upcoming(9)
         press(mut s, 'j', 0)
         press(mut s, 'j', 0)

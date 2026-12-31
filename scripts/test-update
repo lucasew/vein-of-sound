@@ -22,7 +22,7 @@ make_app() {
   local app="$1/Vein of Sound.app" version="$2" name="$3"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS"
-  clang "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/vein-gui"
+  clang "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/vein"
   cp "$dir/vein-update" "$app/Contents/MacOS/"
   cp macos/Info.plist "$app/Contents/Info.plist"
   plutil -remove CFBundleIconFile "$app/Contents/Info.plist" 2>/dev/null || true
@@ -55,7 +55,7 @@ publish() {
   announce 1.0.10 "$(shasum -a 256 "$dir/$1.dmg" | cut -d' ' -f1)"
 }
 
-ask() { "$dir/here/Vein of Sound.app/Contents/MacOS/vein-gui" "$1" 2>/dev/null || true; }
+ask() { "$dir/here/Vein of Sound.app/Contents/MacOS/vein" "$1" 2>/dev/null || true; }
 expect() { local got; got="$(ask "$1" | tail -1)"; [ "$got" = "$2" ] || fail "$3: $1 said '$got', not '$2'"; }
 refuses() { local got; got="$(ask fetch)"; case "$got" in *ready*) fail "$1 was accepted" ;; esac; }
 

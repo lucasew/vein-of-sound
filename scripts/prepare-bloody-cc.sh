@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Prepare the self-contained zig/bloody-apps tool prefix.
-#
-# BLOOD_CC points at the bloody-apps CLI, whose built-in self-driver translates
-# Blood's compiler and linker requests into `zig cc`. Blood confines C headers
-# of external packages to the compiler prefix; keeping the zig lib and the CLI
-# together under <prefix>/bin and <prefix>/include lets zig use its bundled
-# headers and libc stubs without any host SDK.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -65,9 +58,8 @@ if [[ ! -d "$prefix/include/zig-lib" || "$(cat "$prefix/zig.stamp" 2>/dev/null |
   printf '%s\n' "$stamp" > "$prefix/zig.stamp"
 fi
 
-# Wrapper used by bloody-apps' zigcc self-driver.
-cat > "$prefix/bin/zig" <<EOF
-#!/usr/bin/env bash
+printf '%s\n' '#!/usr/bin/env bash' > "$prefix/bin/zig"
+cat >> "$prefix/bin/zig" <<EOF
 prefix="\$(cd "\$(dirname "\$0")/.." && pwd)"
 export ZIG_LIB_DIR="\$prefix/include/zig-lib"
 real="$zig_bin"
@@ -92,15 +84,14 @@ exec "\$real" "\$@" "\${extra[@]}"
 EOF
 chmod +x "$prefix/bin/zig"
 
-# General Blood compiler wrapper (for local build/test and building the CLI).
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) host_target=aarch64-macos.15.0 ;;
   Darwin-x86_64) host_target=x86_64-macos.15.0 ;;
   Linux-aarch64 | Linux-arm64) host_target=aarch64-linux-gnu ;;
   *) host_target=x86_64-linux-gnu ;;
 esac
-cat > "$prefix/bin/blood-cc" <<EOF
-#!/usr/bin/env bash
+printf '%s\n' '#!/usr/bin/env bash' > "$prefix/bin/blood-cc"
+cat >> "$prefix/bin/blood-cc" <<EOF
 prefix="\$(cd "\$(dirname "\$0")/.." && pwd)"
 export ZIG_LIB_DIR="\$prefix/include/zig-lib"
 real="$zig_bin"
@@ -182,24 +173,17 @@ if [[ ! -f "$src/package.blood" ]]; then
   mv "$tmp" "$src"
 fi
 
-# Keep every package.lock ref pin: Vein of Sound is a workspace, so stripping transitive
-# refs makes Blood reject the staged lock when it checks workspace members.
 perl -0pi -e 's/if raw\.len\(\) > 0 && !raw\.contains\("examples_shared"\) \{/if raw.len() > 0 && raw.contains("examples_shared") {/g' "$src/src/build.blood"
 if ! grep -Fq 'raw.contains("examples_shared") {' "$src/src/build.blood"; then
   echo "prepare-bloody-cc: failed to patch build.blood lock handling" >&2
   exit 1
 fi
-# The cross macOS binary links the native AppKit/Metal pkg/ui host archive
-# instead of injecting the software CoreGraphics fallback host.
 perl -0pi -e 's/let host_src = if platform == "mac" \{\n        std\.text\.replace\(mac_ffi_host_source\(\), "namespace bloody_mac_ffi\\n", ""\)\n    \}/let host_src = if platform == "mac" { "" }/s' "$src/src/build.blood"
 if ! grep -Fq 'let host_src = if platform == "mac" { "" }' "$src/src/build.blood"; then
   echo "prepare-bloody-cc: failed to patch build.blood macOS host selection" >&2
   exit 1
 fi
 
-# Patch the pure-Blood macOS host: expand the uploaded-image slot table and
-# cache each upload as a BGRA CGImage in DeviceRGB, avoiding a full-frame
-# Display P3 color conversion on every presentation.
 if ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq "store_u32_le" "$src/src/mac_ffi.blood"; then
   patch -p1 -d "$src" --batch < "$root/scripts/bloody-apps-mac-host.patch"
 fi

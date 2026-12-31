@@ -1,6 +1,5 @@
 namespace helpers
 
-// Linux sign-in window and keyring helper, executed with the system python3.
 const SIGNIN_PY: str = r###"
 #!/usr/bin/python3 -I
 import ctypes, os, signal, sys
@@ -149,7 +148,6 @@ if __name__ == "__main__":
     sys.exit(main())
 "###
 
-// Linux JavaScriptCore unlock helper, executed with the system python3.
 const UNLOCK_PY: str = r###"
 #!/usr/bin/python3 -I
 import os, sys
@@ -211,7 +209,6 @@ if __name__ == "__main__":
     sys.exit(main())
 "###
 
-// Linux release notifier, executed with the system python3.
 const UPDATE_PY: str = r###"
 #!/usr/bin/python3 -I
 import http.client, json, os, platform, re, subprocess, sys, urllib.request

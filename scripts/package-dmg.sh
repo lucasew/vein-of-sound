@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Build the Vein of Sound.app bundle and wrap it in artifacts/Vein-of-Sound-<version>.dmg.
-# Uses bloody-apps + zig on Linux or macOS; the HFS+ image, UDIF container and
-# Finder .DS_Store are written by packaging/dmg in pure Go.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,7 +43,6 @@ else
   fi
   mkdir -p "$root/build/release"
   if [[ "$(uname -s)" = Darwin ]]; then
-    # On a Mac, build the real AppKit/Metal host natively with Blood.
     bash "$root/scripts/mac-helpers-lib.sh"
     blood build vein.main --opt 3 -o "$root/build/release/vein-mac-binary"
     binary="$root/build/release/vein-mac-binary"

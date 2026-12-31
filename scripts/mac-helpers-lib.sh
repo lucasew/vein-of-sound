@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Compile the macOS helper implementations into a static archive linked into the
-# single vein binary. On macOS this uses the system SDK; cross builds use zig cc
-# with the macOS SDK. The resulting archive is ignored by git.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

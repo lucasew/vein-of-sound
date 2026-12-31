@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Build one bloody-apps target from a staged copy of this repository.
-# usage: scripts/build-target.sh <target> <out> [bloody-apps flags...]
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -112,8 +110,6 @@ cat >"$app/eletrocromo.json" <<'JSON'
 JSON
 mkdir -p "$app/packaging"
 cp "$root/packaging/icon.png" "$app/packaging/icon.png"
-# SDK-free system framework stubs: enough for the Mach-O load commands; the
-# frameworks themselves come from macOS at runtime.
 mkdir -p "$app/macstubs/frameworks"
 for fw in AppKit Cocoa Metal QuartzCore CoreText CoreGraphics ImageIO UniformTypeIdentifiers Carbon CoreVideo IOSurface MediaPlayer AudioToolbox CoreAudio Foundation JavaScriptCore WebKit Security; do
   mkdir -p "$app/macstubs/frameworks/$fw.framework"

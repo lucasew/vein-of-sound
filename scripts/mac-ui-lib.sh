@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Compile the native AppKit/Metal pkg/ui host into a static archive. The cross
-# build then links this archive into the single vein executable instead of
-# injecting the software CoreGraphics fallback host.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

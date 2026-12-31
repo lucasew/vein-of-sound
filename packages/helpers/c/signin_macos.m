@@ -179,16 +179,23 @@ static int run_window(void) {
     return 1;
 }
 
+static int run_verb(NSString *verb) {
+    if ([verb isEqualToString:@"signin"]) return run_window();
+    if ([verb isEqualToString:@"session"]) return hand_over(vault_load());
+    if ([verb isEqualToString:@"signout"]) return vault_clear() ? 0 : 1;
+    return 2;
+}
+
 int vein_signin_cmd(const char *verb_c) {
     @autoreleasepool {
-        if (!verb_c || !asked_by_vein()) {
+        if (!asked_by_vein()) {
             fputs("vein signin is started by vein\n", stderr);
             return 2;
         }
-        NSString *verb = [NSString stringWithUTF8String:verb_c];
-        if ([verb isEqualToString:@"signin"]) return run_window();
-        if ([verb isEqualToString:@"session"]) return hand_over(vault_load());
-        if ([verb isEqualToString:@"signout"]) return vault_clear() ? 0 : 1;
-        return 2;
+        if (!verb_c) {
+            fputs("vein signin is started by vein\n", stderr);
+            return 2;
+        }
+        return run_verb([NSString stringWithUTF8String:verb_c]);
     }
 }

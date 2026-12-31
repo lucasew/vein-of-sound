@@ -221,11 +221,7 @@ priv fn feed_faces(shelves: Vec<core.Feed>) -> Vec<(Grade, str)> {
 
 priv fn song_faces(msg: core.Msg) -> Vec<str> {
     match msg {
-        .MixLoaded { tracks, .. } => faces(tracks)
-        .MixMore { tracks, .. } => faces(tracks)
-        .SearchLoaded { tracks, .. } => faces(tracks)
-        .NextLoaded { tracks, .. } => faces(tracks)
-        .RadioLoaded { tracks, .. } => faces(tracks)
+        .MixLoaded { tracks, .. } | .MixMore { tracks, .. } | .SearchLoaded { tracks, .. } | .NextLoaded { tracks, .. } | .RadioLoaded { tracks, .. } => faces(tracks)
         _ => []
     }
 }

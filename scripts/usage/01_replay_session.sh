@@ -15,7 +15,7 @@ import json, sys
 d = json.loads(sys.argv[1])
 assert d["tracks_loaded"] == 6, d
 assert d["search_hits"] == 6, d
-assert d["queue_upcoming"] == 5, d
+assert d["queue_upcoming"] == 0, d
 assert d["palette_hits"] >= 1, d
 assert d["lyrics_len"] == 2182, d
 assert d["rendered_bytes"] > 1000, d

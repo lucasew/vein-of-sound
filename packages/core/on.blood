@@ -439,21 +439,30 @@ priv fn on_next_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
     prefetch_upcoming(mut s)
 }
 
-priv fn on_radio_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
-    if video_id != s.radio_pending || video_id != s.now_id() { return }
-    s.radio_pending = ""
-    if tracks.is_empty() { return }
-    let ids: Vec<u32> = []
-    for t in move tracks { ids.push(s.lib.intern(move t)) }
-    let seed_at: Option<u64> = .None
+priv fn radio_seed_at(s: State, ids: Vec<u32>, video_id: str) -> Option<u64> {
     for i in 0..ids.len() {
         let .Some(t) = s.lib.tracks.get_view(ids[i].to_u64()) else { continue }
-        if t.id == video_id { seed_at = .Some(i); break }
+        if t.id == video_id { return .Some(i) }
     }
+    .None
+}
+
+priv fn queue_radio(mut s: State, move ids: Vec<u32>, seed_at: Option<u64>) {
     match seed_at {
         .Some(pos) => s.queue.start(move ids, pos)
         .None => s.queue.append_radio(ids)
     }
+}
+
+priv fn on_radio_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
+    if video_id != s.radio_pending { return }
+    if video_id != s.now_id() { return }
+    s.radio_pending = ""
+    if tracks.is_empty() { return }
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    let seed_at = radio_seed_at(s, ids, video_id)
+    queue_radio(mut s, move ids, seed_at)
     prefetch_upcoming(mut s)
 }
 

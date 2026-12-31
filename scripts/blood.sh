@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run the Blood compiler with the zig-backed BLOOD_CC wrapper.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
