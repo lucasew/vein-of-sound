@@ -41,7 +41,13 @@ Package {
     name: "vein_mac"
     version: "0.1.0"
     entry: "vein_mac.main"
-    ffi: Ffi { symbols: ["*", "@indirect"] }
+    ffi: Ffi {
+        symbols: ["*", "@indirect"]
+        macos: Link {
+            libs: ["vein_uimac"]
+            ld_flags: ["-Lui-macdeps"]
+        }
+    }
     deps: [
         Dep { name: "vein", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "gui", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
@@ -124,5 +130,8 @@ TBD
 done
 
 mkdir -p "$(dirname "$out")"
+if [[ "$target" == darwin-* ]]; then
+  bash "$root/scripts/mac-ui-lib.sh" "$app/ui-macdeps"
+fi
 PATH="$(dirname "$blood_bin"):$PATH" ZIG="$prefix/bin/zig" BLOOD="$blood_bin" \
   "$prefix/bin/bloody-apps" build "$target" --dir "$app" --version "$version" --out "$out" "$@"

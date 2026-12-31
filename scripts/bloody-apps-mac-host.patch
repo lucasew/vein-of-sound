@@ -338,7 +338,34 @@
          if prev.data != 0u64 { free_raw(prev.data) }
          st.images[slot_ix] = empty_img_slot()
          sp.write(st)
-@@ -2428,6 +2450,8 @@
+@@ -2171,7 +2193,25 @@
+ @c_fn("blood_ui_display_at_pointer")
+ pub fn display_at_pointer(host: u64, mut out: [DisplayMetrics]) -> u64 { let _ = (host, out); 0u64 }
+ @c_fn("blood_ui_window_display")
+-pub fn window_display(host: u64, mut out: [DisplayMetrics]) -> u64 { let _ = (host, out); 0u64 }
++pub fn window_display(host: u64, mut out: [DisplayMetrics]) -> u64 {
++    provide { std.Unsafe } {
++        if host == 0u64 || out.len < 1u64 { return 0u64 }
++        let sp: std.ffi.MutPtr<HostState> = std.ffi.MutPtr.from_raw(host)
++        let st = sp.read()
++        if st.closed != 0u32 || st.window.raw == 0u64 { return 0u64 }
++        let b: [u8; 64] = [0u8; 64]
++        let w = std.f32.to_bits(st.width.to_f32())
++        let h = std.f32.to_bits(st.height.to_f32())
++        std.bytes.store_u32_le(mut b, 8u64, w)
++        std.bytes.store_u32_le(mut b, 12u64, h)
++        std.bytes.store_u32_le(mut b, 24u64, w)
++        std.bytes.store_u32_le(mut b, 28u64, h)
++        std.bytes.store_u32_le(mut b, 56u64, std.f32.to_bits(2.0f32))
++        std.bytes.store_u32_le(mut b, 60u64, 2u32)
++        out[0u64] = DisplayMetrics { b }
++        1u64
++    }
++}
+ @c_fn("blood_ui_set_ui_scale")
+ pub fn set_ui_scale(host: u64, scale_milli: u64) -> u64 { let _ = (host, scale_milli); 0u64 }
+ @c_fn("blood_ui_ui_scale")
+@@ -2428,6 +2468,8 @@
      let stage = std.sys.Env.var("BLOODY_APPS_FFI_ROOT") ?? "."
      let raw_args = std.os.args()
      let out: Vec<str> = []
@@ -347,7 +374,7 @@
      let link = false
      let mf = ""
      let orig = ""
-@@ -2441,7 +2465,13 @@
+@@ -2441,7 +2483,13 @@
              i += 1u64
              continue
          }
@@ -362,7 +389,7 @@
              i += 2u64
              continue
          }
-@@ -2451,7 +2481,12 @@
+@@ -2451,7 +2499,12 @@
              i += 2u64
              continue
          }
@@ -376,7 +403,7 @@
              i += 1u64
              continue
          }
-@@ -2536,6 +2571,16 @@
+@@ -2536,6 +2589,16 @@
      }
      if link {
          if target == "x86_64-macos" || target == "aarch64-macos" {
