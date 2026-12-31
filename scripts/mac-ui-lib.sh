@@ -47,6 +47,18 @@ for src in shell_mac.m metal_mac.m a11y_mac.m; do
     -I "$uidir" -std=c23 -fobjc-arc -O2 \
     -c "$uidir/$src" -o "$work/${src%.m}.o"
 done
+for pair in \
+  "$root/packages/gui/c/now_playing_macos.m|$root/packages/gui/c" \
+  "$root/packages/gui/c/glass_macos.m|$root/packages/gui/c" \
+  "$root/packages/innertube/c/jsc_unlock_macos.m|$root/packages/innertube/c"; do
+  src="${pair%%|*}"
+  inc="${pair##*|}"
+  "$zig" cc -target aarch64-macos.15.0 -isysroot "$sdk" \
+    -I "$sdk/usr/include" -F "$sdk/System/Library/Frameworks" \
+    -iframework "$sdk/System/Library/Frameworks" \
+    -I "$inc" -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter \
+    -mmacosx-version-min=15.0 -c "$src" -o "$work/$(basename "${src%.m}").o"
+done
 rm -rf "$out"
 mkdir -p "$out"
 "$zig" ar rcs "$out/libvein_uimac.a" "$work"/*.o
