@@ -36,7 +36,7 @@ static void check_refusals(const char *dir) {
     write_script(bad, "syntax error {{{", 1700000003);
     assert(bym_jsc_unlock(NULL, "a", "b", out, sizeof(out)) == -1);
     assert(bym_jsc_unlock("", "a", "b", out, sizeof(out)) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "a", "b", out, sizeof(out)) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "a", "b", out, sizeof(out)) == -1);
     assert(bym_jsc_unlock(bad, "a", "b", out, sizeof(out)) == -1);
     assert(bym_jsc_unlock(bad, "\xff\xfe", "b", out, sizeof(out)) == -1);
     assert(bym_jsc_unlock(bad, "a", "b", out, 4) == -1);

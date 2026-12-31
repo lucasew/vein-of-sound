@@ -1,0 +1,264 @@
+namespace helpers
+
+const SIGNIN_PY: str = r###"
+#!/usr/bin/python3 -I
+import ctypes, os, signal, sys
+from urllib.parse import urlsplit
+
+START = ("https://accounts.google.com/ServiceLogin?service=youtube"
+         "&continue=https%3A%2F%2Fmusic.youtube.com%2F")
+BROKEN = (ImportError, ValueError, RuntimeError)
+
+
+def asked_by_vein():
+    try:
+        exe = os.readlink(f"/proc/{os.getppid()}/exe")
+        return os.path.basename(exe) in ("vein-gui", "vein")
+    except OSError:
+        return False
+
+
+def keyring():
+    import gi
+    gi.require_version("Secret", "1")
+    from gi.repository import Secret
+    schema = Secret.Schema.new("vein-of-sound.session", Secret.SchemaFlags.NONE,
+                               {"account": Secret.SchemaAttributeType.STRING})
+    return Secret, schema, {"account": "youtube-music"}
+
+
+def vault_save(cookie):
+    Secret, schema, key = keyring()
+    return Secret.password_store_sync(schema, key, Secret.COLLECTION_DEFAULT,
+                                      "Vein of Sound YouTube Music session", cookie, None)
+
+
+def vault_load():
+    Secret, schema, key = keyring()
+    return Secret.password_lookup_sync(schema, key, None)
+
+
+def vault_clear():
+    Secret, schema, key = keyring()
+    every = Secret.SearchFlags.ALL
+    Secret.password_search_sync(schema, key, every | Secret.SearchFlags.UNLOCK, None)
+    Secret.password_clear_sync(schema, key, None)
+    return not Secret.password_search_sync(schema, key, every, None)
+
+
+def session_from(pairs):
+    if not any(name == "SAPISID" for name, _ in pairs):
+        return None
+    return "; ".join(f"{name}={value}" for name, value in pairs)
+
+
+def hand_over(cookie):
+    if not cookie:
+        return 1
+    print(cookie, flush=True)
+    return 0
+
+
+def toolkit():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gtk, WebKit2
+    return Gtk, WebKit2
+
+
+def open_window(Gtk, web):
+    window = Gtk.Window(title="Sign in to YouTube Music")
+    window.set_default_size(520, 720)
+    window.set_position(Gtk.WindowPosition.CENTER)
+    window.set_keep_above(True)
+    bar = Gtk.HeaderBar(title="Sign in to YouTube Music", show_close_button=True)
+    window.set_titlebar(bar)
+    window.add(web)
+    window.connect("destroy", lambda *_: Gtk.main_quit())
+    window.show_all()
+    window.present()
+    return bar
+
+
+def ask_google():
+    Gtk, WebKit2 = toolkit()
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM)
+    context = WebKit2.WebContext.new_ephemeral()
+    web = WebKit2.WebView.new_with_context(context)
+    bar = open_window(Gtk, web)
+    found = []
+
+    def got_cookies(manager, result):
+        cookies = manager.get_cookies_finish(result)
+        session = session_from([(c.get_name(), c.get_value()) for c in cookies])
+        if session:
+            found.append(session)
+            Gtk.main_quit()
+
+    def load_changed(view, event):
+        host = urlsplit(view.get_uri() or "").hostname or ""
+        bar.set_subtitle(host)
+        if event == WebKit2.LoadEvent.FINISHED and host == "music.youtube.com":
+            context.get_cookie_manager().get_cookies("https://music.youtube.com/", None, got_cookies)
+
+    def new_window(view, action):
+        view.load_request(action.get_request())
+        return None
+
+    web.connect("load-changed", load_changed)
+    web.connect("create", new_window)
+    web.load_uri(START)
+    Gtk.main()
+    return found[0] if found else None
+
+
+def signin():
+    session = ask_google()
+    if session:
+        try:
+            vault_save(session)
+        except BROKEN:
+            print("the keyring did not keep the session", file=sys.stderr)
+    return hand_over(session)
+
+
+def answer(verb):
+    if verb == "signin":
+        return signin()
+    if verb == "session":
+        return hand_over(vault_load())
+    if verb == "signout":
+        return 0 if vault_clear() else 1
+    return 2
+
+
+def main():
+    if len(sys.argv) != 2 or not asked_by_vein():
+        print("vein signin is started by vein", file=sys.stderr)
+        return 2
+    try:
+        return answer(sys.argv[1])
+    except BROKEN as error:
+        print(f"vein signin: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"###
+
+const UNLOCK_PY: str = r###"
+#!/usr/bin/python3 -I
+import os, sys
+import gi
+gi.require_version("JavaScriptCore", "4.1")
+from gi.repository import GLib, JavaScriptCore
+
+SOLVER = os.environ.get("VEIN_OF_SOUND_SOLVER", "") or os.path.join(os.getcwd(), "assets/solver")
+SHIM = """function require(name) { return (lib.lib ?? lib)[name]; }
+globalThis.structuredClone ??= x => JSON.parse(JSON.stringify(x));"""
+PREPARE = "jsc.default({type: 'player', player: given[0], requests: [], output_preprocessed: true}).preprocessed_player"
+UNLOCK = """const solver = {}; Function('_result', given[0])(solver);
+const pair = [solver.sig(given[1]), solver.n(given[2])];
+pair.every(part => part && typeof part === 'string') ? pair.join('\\n') : null"""
+
+
+def read(path):
+    with open(path, encoding="utf-8") as file:
+        return file.read()
+
+
+def run(parts, *given):
+    js = JavaScriptCore.Context()
+    js.set_value("given", JavaScriptCore.Value.new_array_from_garray(
+        js, [JavaScriptCore.Value.new_string(js, text) for text in given]))
+    for part in parts:
+        answer = js.evaluate(part, -1)
+        if js.get_exception():
+            raise ValueError(js.get_exception().get_message())
+    if not answer.is_string():
+        raise ValueError("the player script gave no answer")
+    return answer.to_string()
+
+
+def prepare(player, out):
+    parts = [read(f"{SOLVER}/lib.min.js"), SHIM, read(f"{SOLVER}/core.min.js"), PREPARE]
+    GLib.file_set_contents(out, run(parts, read(player)).encode())
+
+
+def unlock(script, signature, pace):
+    print(run([UNLOCK], read(script), signature, pace))
+
+
+def main():
+    verbs = {("prepare", 4): prepare, ("unlock", 5): unlock}
+    verb = verbs.get(("".join(sys.argv[1:2]), len(sys.argv)))
+    if not verb:
+        print("usage: vein unlock prepare PLAYER OUT | unlock SCRIPT SIGNATURE PACE", file=sys.stderr)
+        return 2
+    try:
+        verb(*sys.argv[2:])
+    except (OSError, ValueError, GLib.Error) as error:
+        print(f"vein unlock: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"###
+
+const UPDATE_PY: str = r###"
+#!/usr/bin/python3 -I
+import http.client, json, os, platform, re, subprocess, sys, urllib.request
+
+FEED = os.environ.get("VEIN_FEED", "https://api.github.com/repos/lucasew/vein-of-sound/releases/latest")
+PAGE = "https://github.com/lucasew/vein-of-sound/releases/latest"
+MINE = os.environ.get("VEIN_OF_SOUND_VERSION_FILE", os.path.join(os.getcwd(), "version"))
+PACKAGES = {"x86_64": "Vein-of-Sound-amd64.deb", "aarch64": "Vein-of-Sound-arm64.deb"}
+BROKEN = (OSError, ValueError, KeyError, TypeError, http.client.HTTPException)
+
+
+def numbers(version):
+    if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){1,3}", version):
+        raise ValueError("odd version")
+    return [int(part) for part in version.split(".")]
+
+
+def latest():
+    ask = urllib.request.Request(FEED, headers={"User-Agent": "Vein of Sound", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(ask, timeout=30) as answer:
+        release = json.load(answer)
+    return release["tag_name"].removeprefix("v"), [asset["name"] for asset in release["assets"]]
+
+
+def check():
+    with open(MINE, encoding="utf-8") as file:
+        mine = numbers(file.read().strip())
+    version, files = latest()
+    newer = numbers(version) > mine and PACKAGES.get(platform.machine()) in files
+    print(f"manual {version}" if newer else "none")
+
+
+def page():
+    quiet = subprocess.DEVNULL
+    subprocess.Popen(["xdg-open", PAGE], stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True)
+
+
+def main():
+    verb = {"check": check, "page": page}.get("".join(sys.argv[1:]))
+    if not verb:
+        print("usage: vein update check | page", file=sys.stderr)
+        return 2
+    try:
+        verb()
+    except BROKEN as error:
+        print(f"vein update: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"###

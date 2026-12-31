@@ -48,9 +48,9 @@ fn tell(inbox: std.sync.Channel<core.Msg>, wake: Wake, move msg: core.Msg) needs
     wake.ring()
 }
 
-fn ask_helper(helper: str, verb: str) -> Option<str> needs { std.sys.Process } {
+fn ask_helper(helper: str, subcommand: str, verb: str) -> Option<str> needs { std.sys.Process } {
     let cmd = std.sys.command(helper)
-    cmd.args = [verb.clone()]
+    cmd.args = [subcommand.clone(), verb.clone()]
     let .Some(out) = (try std.sys.Process.run(cmd)).ok() else { return .None }
     .Some(out.stdout.trim())
 }
@@ -71,7 +71,7 @@ priv fn account_behind(errand: Errand, cookie: str) -> innertube.Account {
 
 pub fn account_worker(helper: str, l: Lines) needs { std.sys.Process, std.os.Libc } {
     while (try l.doors.recv()).ok() is .Some(errand) {
-        if ask_helper(helper, door_verb(errand)) is .Some(cookie) {
+        if ask_helper(helper, "signin", door_verb(errand)) is .Some(cookie) {
             l.admit(account_behind(errand, cookie))
         } else {
             if errand is .Restore { .. } { l.admit(innertube.Account {}) } else { tell(l.lanes.inbox, l.wake, .AccountChanged(if errand is .SignOut { .In } else { .Out })) }

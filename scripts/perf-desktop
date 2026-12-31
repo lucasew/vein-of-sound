@@ -192,7 +192,7 @@ static int run_play(const char *url, int hold_ms) {
     bym_set_volume(e, 100, 0);
     uint64_t rss0 = bym_rss_kb();
     int64_t t0 = now_us();
-    bym_load(e, url, "bloodym-bench");
+    bym_load(e, url, "vein-bench");
     while (atomic_load(&g.first_pcm_us) == 0 && playback_field(e, BYM_SNAP_STATE) != 5 && now_us() - t0 < 10000000LL) usleep(1000);
     if (atomic_load(&g.first_pcm_us) == 0) { bym_destroy(e); return 1; }
     double first_ms = (atomic_load(&g.first_pcm_us) - t0) / 1000.0;
@@ -215,7 +215,7 @@ static int run_play(const char *url, int hold_ms) {
 static int run_pause_seek(const char *url) {
     BymEngine *e = bym_create(0);
     int64_t t0 = now_us();
-    bym_load(e, url, "bloodym-bench");
+    bym_load(e, url, "vein-bench");
     while (atomic_load(&g.first_pcm_us) == 0 && now_us() - t0 < 10000000LL) usleep(1000);
     usleep(120000);
     double p_sum = 0.0, p_max = 0.0;
@@ -373,7 +373,9 @@ def measure_spawn(gui_bin):
 
 
 def measure_gui(app_dir, tmp):
-    gui_bin = app_dir / "Contents/MacOS/bloodym-gui"
+    gui_bin = app_dir / "Contents/MacOS/vein-gui"
+    if not gui_bin.exists():
+        gui_bin = app_dir / "Contents/MacOS/vein"
     if not gui_bin.exists():
         return {"skipped": "app bundle not found"}
     shots = tmp / "shots"
@@ -414,12 +416,12 @@ def measure_unlock(app_dir, tmp):
         check=True,
     )
     out = json.loads(subprocess.check_output([str(exe), str(player)], text=True))
-    helper = app_dir / "Contents/MacOS/bloodym-unlock"
+    helper = app_dir / "Contents/MacOS/vein"
     if helper.exists():
         cli = []
         for _ in range(5):
             t0 = time.perf_counter()
-            subprocess.run([str(helper), "unlock", str(player), "sig_abc123", "pace_xyz9"], capture_output=True, check=True)
+            subprocess.run([str(helper), "unlock", "unlock", str(player), "sig_abc123", "pace_xyz9"], capture_output=True, check=True)
             cli.append((time.perf_counter() - t0) * 1000.0)
         out["unlock_cli_ms"] = round(statistics.median(cli), 2)
     return out
@@ -497,8 +499,8 @@ def main():
     if sys.platform != "darwin":
         print(json.dumps({"error": "run scripts/perf-desktop on macOS"}))
         return 1
-    app_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("out/dmg/Bloodym.app")
-    with tempfile.TemporaryDirectory(prefix="bloodym-perf-") as raw:
+    app_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("out/dmg/Vein of Sound.app")
+    with tempfile.TemporaryDirectory(prefix="vein-perf-") as raw:
         tmp = Path(raw)
         report = {
             "gui": measure_gui(app_dir, tmp),

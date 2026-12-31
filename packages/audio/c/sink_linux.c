@@ -110,7 +110,7 @@ static void put_err(BymSink *s, char *buf, int32_t cap) {
 static int32_t start_loop(BymSink *s) {
     s->loop = pa_threaded_mainloop_new();
     if (!s->loop) return -1;
-    s->ctx = pa_context_new(pa_threaded_mainloop_get_api(s->loop), "bloodym");
+    s->ctx = pa_context_new(pa_threaded_mainloop_get_api(s->loop), "vein");
     if (!s->ctx) return -1;
     pa_context_set_state_callback(s->ctx, on_context, s);
     s->tick = pa_context_rttime_new(s->ctx, PA_USEC_INVALID, on_tick, s);

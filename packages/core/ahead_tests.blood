@@ -44,7 +44,7 @@ test "the next song is prepared once near the end and followed without loading i
     tick_of(mut s, next, .Playing, 0)
     assert s.play.track == .Some(1u32) && s.queue.cursor == 1 && s.play.take == next
     assert s.play.pos_ms == 0 && s.play.status == .Playing && s.orders.is_empty()
-    assert s.asks.contains(.FetchNext { video_id: "b" })
+    assert s.asks.is_empty()
     tick_of(mut s, old, .Ended, 200_000)
     tick_of(mut s, next, .Playing, 1_000)
     assert s.queue.cursor == 1 && s.play.pos_ms == 1_000 && s.orders.is_empty()

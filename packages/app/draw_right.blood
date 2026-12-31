@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn draw_now_drawer(mut v: tui.View<core.Msg>, s: core.State) {
     v.text("NOW PLAYING", tui.TextOptions { foreground: c_blood(), bold: true })

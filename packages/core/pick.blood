@@ -34,6 +34,7 @@ fn play_list_at(mut s: State, move tracks: Vec<u32>, at: u64) {
     if at >= tracks.len() { return }
     let first = tracks[at]
     s.lib.mix.queued = false
+    s.radio_pending = ""
     s.queue.start(move tracks, at)
     request_track_play(mut s, first)
     prefetch_upcoming(mut s)

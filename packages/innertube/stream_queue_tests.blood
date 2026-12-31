@@ -76,7 +76,7 @@ test "only the newest song that was asked for is resolved, and once" {
         defer StreamLanes.release(move lanes)
         let desk = Desk {}
         for n in [1u32, 2, 3, 3] { assert lanes.takes(play(n)) }
-        assert !lanes.takes(.FetchNext { video_id: "v1" })
+        assert !lanes.takes(.FetchNext { video_id: "v1" }) && !lanes.takes(.FetchRadio { video_id: "v1" })
         let heard = [told(lanes.now.next(mut desk)) for _ in 0u64..3]
         assert heard == [[], [], ["ready v3"]]
         assert lanes.now.jobs.len() == 0

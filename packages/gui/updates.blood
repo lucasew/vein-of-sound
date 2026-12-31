@@ -130,7 +130,7 @@ priv fn Lines.tell_update(l: Lines, news: UpdateNews) needs { std.os.Libc } {
 }
 
 priv fn check_update(helper: str, l: Lines) -> u64 needs { std.sys.Process, std.os.Libc } {
-    let news = read_check(ask_helper(helper, "check") ?? "")
+    let news = read_check(ask_helper(helper, "update", "check") ?? "")
     l.tell_update(news)
     if news.state == .Idle { RETRY_NS } else { NEXT_LOOK_NS }
 }
@@ -148,7 +148,7 @@ priv fn follow_fetch(mut child: std.sys.IoChild, l: Lines) -> bool needs { std.o
 
 priv fn fetch_update(helper: str, l: Lines) needs { std.sys.Process, std.os.Libc } {
     let cmd = std.sys.command(helper)
-    cmd.args = ["fetch"]
+    cmd.args = ["update", "fetch"]
     let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: false, reset_sigpipe: true }
     let .Ok(child) = try std.sys.spawn_io(cmd, how) else { return l.tell_update(UpdateNews { state: .FetchFailed }) }
     let ready = follow_fetch(mut child, l)
@@ -157,7 +157,7 @@ priv fn fetch_update(helper: str, l: Lines) needs { std.sys.Process, std.os.Libc
 }
 
 priv fn install_update(helper: str, l: Lines) needs { std.sys.Process, std.os.Libc } {
-    let done = (ask_helper(helper, "install") ?? "") == "done"
+    let done = (ask_helper(helper, "update", "install") ?? "") == "done"
     l.tell_update(UpdateNews { state: if done { .Done } else { .InstallFailed } })
 }
 
@@ -166,7 +166,7 @@ priv fn do_chore(helper: str, l: Lines, chore: Chore) -> u64 needs { std.sys.Pro
         .Check => return check_update(helper, l)
         .Fetch => fetch_update(helper, l)
         .Install => install_update(helper, l)
-        .Page => { let _ = ask_helper(helper, "page") }
+        .Page => { let _ = ask_helper(helper, "update", "page") }
     }
     NEXT_LOOK_NS
 }

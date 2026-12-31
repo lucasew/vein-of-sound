@@ -1,0 +1,140 @@
+{
+  "contents": {
+    "singleColumnMusicWatchNextResultsRenderer": {
+      "tabbedRenderer": {
+        "watchNextTabbedResultsRenderer": {
+          "tabs": [
+            {
+              "tabRenderer": {
+                "title": "Up next",
+                "content": {
+                  "musicQueueRenderer": {
+                    "content": {
+                      "playlistPanelRenderer": {
+                        "playlistId": "RDAMVMseed1",
+                        "contents": [
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "videoId": "seed1",
+                              "title": {
+                                "runs": [
+                                  { "text": "Seed Song" }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  { "text": "Sample Artist" },
+                                  { "text": " • " },
+                                  { "text": "Sample Album" },
+                                  { "text": " • " },
+                                  { "text": "2020" }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  { "text": "3:30" }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  { "url": "https://example.invalid/seed.jpg", "width": 60, "height": 60 }
+                                ]
+                              },
+                              "selected": true,
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "seed1",
+                                  "playlistId": "RDAMVMseed1"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "videoId": "radio2",
+                              "title": {
+                                "runs": [
+                                  { "text": "Radio Two" }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  { "text": "Other Artist" },
+                                  { "text": " • " },
+                                  { "text": "Other Album" }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  { "text": "4:00" }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  { "url": "https://example.invalid/radio2.jpg", "width": 60, "height": 60 }
+                                ]
+                              },
+                              "selected": false,
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "radio2",
+                                  "playlistId": "RDAMVMseed1"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "videoId": "radio3",
+                              "title": {
+                                "runs": [
+                                  { "text": "Radio Three" }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  { "text": "Third Artist" }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  { "text": "2:45" }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  { "url": "https://example.invalid/radio3.jpg", "width": 60, "height": 60 }
+                                ]
+                              },
+                              "selected": false,
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "radio3",
+                                  "playlistId": "RDAMVMseed1"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "tabRenderer": {
+                "title": "Lyrics",
+                "endpoint": {
+                  "browseEndpoint": {
+                    "browseId": "MPLYt_sample"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

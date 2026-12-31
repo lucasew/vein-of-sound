@@ -1,5 +1,5 @@
-#ifndef BLOODYM_JSC_UNLOCK_H
-#define BLOODYM_JSC_UNLOCK_H
+#ifndef VEIN_JSC_UNLOCK_H
+#define VEIN_JSC_UNLOCK_H
 
 #include <stdint.h>
 

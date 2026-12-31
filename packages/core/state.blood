@@ -5,6 +5,7 @@ pub enum Ask {
     LoadHome { mood: str },
     Search { query: str },
     FetchNext { video_id: str },
+    FetchRadio { video_id: str },
     FetchLyrics { video_id: str },
     ResolveAndPlay { track_idx: u32, video_id: str },
     Prefetch { video_id: str },
@@ -90,6 +91,7 @@ pub struct State {
     pub stream_cache: Map<str, CachedStream> = Map.new()
     pub wall_s: u64 = 0
     pub prefetch_id: str = ""
+    pub radio_pending: str = ""
     pub takes: u64 = 0
     pub ahead: Option<Ahead> = .None
     pub account: Account = .Off

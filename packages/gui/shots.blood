@@ -244,7 +244,7 @@ fn scene(name: str, dir: str) -> State needs { std.sys.Fs } {
 
 pub fn run_shots(out: str, names: Vec<str>, fixtures: str, fonts: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
     std.sys.Fs.make_dir_all(out) ?? {}
-    let sh = ui.Window.open(1280.0, 820.0, "Bloodym", .Dark, .Headless { scale: .Scale1x })
+    let sh = ui.Window.open(1280.0, 820.0, "Vein of Sound", .Dark, .Headless { scale: .Scale1x })
     defer sh.close()
     if !sh.is_open() {
         std.sys.Stdio.eprintln("no GPU to draw on")

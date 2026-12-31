@@ -17,7 +17,7 @@ pub fn Error.message(e: Error) -> str {
         .Unplayable { .. } => "This song is not available"
         .Account { .. } => "YouTube wants a sign in for this song"
         .Refused => "YouTube is checking this network for bots. Try again later"
-        .Changed { part } => "Bloodym could not read $part. YouTube Music may have changed"
+        .Changed { part } => "Vein of Sound could not read $part. YouTube Music may have changed"
         _ => e.advice()
     }
 }

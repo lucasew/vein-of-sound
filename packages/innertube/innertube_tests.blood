@@ -52,6 +52,22 @@ test "parses recorded next and lyrics fixtures" {
     }
 }
 
+test "a song radio asks for its RDAMVM station and reads its queue" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read_text("fixtures/radio.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/next", 200, raw)
+            let found = fetch_radio(Account {}, "seed1")?
+            assert found.len() == 3
+            assert found[0].id == "seed1" && found[0].title == "Seed Song" && found[0].artist == "Sample Artist"
+            assert found[0].duration_ms == 210_000 && found[1].id == "radio2"
+            let sent = http.ClientStubCtrl.requests()
+            assert sent.len() == 1 && sent[0].url.contains("/youtubei/v1/next")
+            if sent[0].body is .Json { data } { assert data.contains("RDAMVMseed1") }
+        }
+    }
+}
+
 test "parses recorded player fixture preferring opus" {
     provide { std.sys.Host } {
         let raw = std.sys.Fs.read("fixtures/player.json")?

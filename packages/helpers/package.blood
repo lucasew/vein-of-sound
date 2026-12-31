@@ -1,0 +1,20 @@
+Package {
+    name: "helpers"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["vein_*"]
+        linux: Link {
+            c_sources: ["c/helpers_stub.c"]
+            include_dirs: ["c"]
+        }
+        macos: Link {
+            c_sources: ["c/signin_macos.m", "c/update_macos.m", "c/unlock_macos.m"]
+            include_dirs: ["c"]
+            c_flags: ["-fobjc-arc", "-O2", "-Wall", "-Wextra"]
+            frameworks: ["Cocoa", "WebKit", "Security", "Foundation", "JavaScriptCore"]
+        }
+    }
+    deps: [
+        Dep { name: "assets", allow_ffi: true }
+    ]
+}

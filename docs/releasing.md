@@ -1,25 +1,30 @@
 # Releasing
 
-Pushing a tag such as `v0.2.0` runs `.github/workflows/release.yml`. It builds `Bloodym.app` on a GitHub Mac, signs it with a Developer ID, has Apple notarize it, and attaches `Bloodym.dmg`, its checksum and the FFmpeg source code, which its license asks for, to a draft GitHub release. The tag sets the version number.
+Releases are automated with [GoReleaser](https://goreleaser.com/) and `svu`.
+
+There are two workflows:
+
+- `.github/workflows/autorelease.yml` runs on pushes, pull requests, weekly and on manual `workflow_dispatch`. Pick `patch`, `minor` or `major` to create the next tag with `svu` and start the release.
+- `.github/workflows/release.yml` builds the artifacts on GitHub runners and publishes them with GoReleaser. The macOS job builds and signs `Vein of Sound.app` and creates `Vein-of-Sound.dmg`; the Linux jobs build `Vein-of-Sound-amd64.deb`, `Vein-of-Sound-arm64.deb` and the FFmpeg source archive. The publish job writes `checksums.txt` and runs `goreleaser release --clean`, which uploads the artifacts to the GitHub release.
+
+`.svu.yml` keeps tags without a `v` prefix (`0.2.0`). The version in the tag becomes the app and package version.
+
+You can also create a release by hand:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git tag 0.2.0
+git push origin 0.2.0
 ```
 
-Before tagging, run `scripts/live-check` on your own connection: it plays a real song. `CODESIGN_IDENTITY="Developer ID Application" scripts/test-update` tries an update with your real signature.
+or let `mise release patch` / `mise release minor` / `mise release major` do it.
 
-Only people who can write to the repository see the draft. Download the image, try it, edit the notes, then publish:
+Before releasing, run `scripts/live-check` on your own connection: it plays a real song. `CODESIGN_IDENTITY="Developer ID Application" scripts/test-update` tries an update with your real signature.
 
-```sh
-gh release edit v0.2.0 --draft=false
-```
-
-Publishing is what offers the update to everyone who has the Mac app. The release must be the latest one, not a pre-release, and must contain a file named `Bloodym.dmg`. The Linux app points to the release page once it holds `Bloodym-amd64.deb` or `Bloodym-arm64.deb`, whichever fits the computer, so publish only after the Linux jobs have added both. Keep the same Developer ID team and bundle identifier, because installed apps refuse an update from another signer.
+The published release contains the files the in-app updates expect: `Vein-of-Sound.dmg` for macOS and `Vein-of-Sound-amd64.deb` / `Vein-of-Sound-arm64.deb` for Linux. Keep the same Developer ID team and bundle identifier (`io.github.lucasew.vein-of-sound`), because installed apps refuse an update from another signer.
 
 ## One-time setup
 
-In the GitHub repository, open **Settings → Environments** and create an environment named `release`. Add yourself as a required reviewer and allow only `v*` tags to deploy, so that nobody else can start a signed build. Then add these environment secrets:
+In the GitHub repository, open **Settings → Environments** and create an environment named `release`. Add yourself as a required reviewer, so that only trusted runs can start a signed build. Then add these environment secrets:
 
 | Secret | Value |
 | --- | --- |
@@ -29,15 +34,16 @@ In the GitHub repository, open **Settings → Environments** and create an envir
 | `NOTARY_KEY_ID` | The key ID in that file name |
 | `NOTARY_ISSUER` | The issuer ID shown above the keys in App Store Connect |
 
-Never commit any of these. Pull requests from forks cannot read them.
+Never commit any of these. Pull requests from forks cannot read them. Without `MACOS_CERTIFICATE`, the macOS job still builds an ad-hoc signed DMG for testing.
 
 ## On your own Mac
 
 ```sh
+VERSION=0.2.0 \
 CODESIGN_IDENTITY="Developer ID Application" \
 NOTARY_KEY=~/path/to/AuthKey_XXXXXXXXXX.p8 \
 NOTARY_ISSUER=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx \
-scripts/package-macos
+scripts/package-dmg.sh
 ```
 
 Without `NOTARY_KEY` the image is signed but not notarized. Without `CODESIGN_IDENTITY` it is signed for your own Mac only, and other Macs refuse to open it.

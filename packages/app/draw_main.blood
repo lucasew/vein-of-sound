@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn search_display(s: core.State) -> (str, ui.tokens.PackedColor) {
     if s.query.is_empty() && !s.search_editing {

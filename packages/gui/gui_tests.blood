@@ -504,7 +504,7 @@ test "songs to play and songs ahead go to their own lanes, and the rest to the l
             defer l.release()
             l.hand_out(.Core(.ResolveAndPlay { track_idx: 1, video_id: "p1" }))
             l.hand_out(.Core(.Prefetch { video_id: "p2" }))
-            l.hand_out(.Core(.FetchNext { video_id: "p1" }))
+            l.hand_out(.Core(.FetchRadio { video_id: "p1" }))
             let desk = innertube.Desk {}
             assert((l.lanes.streams.now.next(mut desk) ?? [])[0] is .StreamResolved { track_idx: 1, .. })
             assert((l.lanes.streams.ahead.next(mut desk) ?? [])[0] is .StreamResolved { video_id: "p2", .. })

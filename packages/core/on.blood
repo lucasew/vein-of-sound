@@ -66,6 +66,7 @@ pub enum Msg {
     SearchFailed(str),
     SearchFound { query: str, shelves: Vec<Feed>, fault: str },
     NextLoaded { video_id: str, tracks: Vec<Track> },
+    RadioLoaded { video_id: str, tracks: Vec<Track> },
     LyricsLoaded { result: LyricsResult },
     StreamResolved { track_idx: u32, video_id: str, info: StreamInfo },
     StreamFailed { track_idx: u32, reason: str },
@@ -96,7 +97,6 @@ priv fn show_track(mut s: State, idx: u32, at_ms: u64) -> Option<str> {
 }
 
 priv fn ask_about(mut s: State, vid: str) {
-    s.asks.push(.FetchNext { video_id: vid.clone() })
     s.lyrics_loading = false
     request_lyrics(mut s, vid)
 }
@@ -292,16 +292,20 @@ priv fn activate_selected(mut s: State) {
     if s.page != .Home { return play_at_page_index(mut s, s.selected) }
     let items = s.home_items()
     if s.selected >= items.len() { return }
-    if items[s.selected] is .Card(card) { return open_card(mut s, card.clone()) }
-    let ahead = 0u64
-    for i in 0..s.selected { if items[i] is .Song(_) { ahead += 1 } }
-    play_at_page_index(mut s, ahead)
+    match items[s.selected].clone() {
+        .Card(card) => open_card(mut s, move card)
+        .Song(idx) => play_single(mut s, idx)
+    }
 }
 
 priv fn play_single(mut s: State, idx: u32) {
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return }
+    let vid = t.id.clone()
     s.lib.mix.queued = false
+    s.radio_pending = vid.clone()
     s.queue.start([idx], 0)
     request_track_play(mut s, idx)
+    s.asks.push(.FetchRadio { video_id: vid })
 }
 
 priv fn on_queue_ctl(mut s: State, move msg: Msg) {
@@ -314,7 +318,12 @@ priv fn on_queue_ctl(mut s: State, move msg: Msg) {
 }
 
 priv fn play_at_page_index(mut s: State, idx: u64) {
-    play_list_at(mut s, s.visible_tracks(), idx)
+    let tracks = s.visible_tracks()
+    if s.page == .Search {
+        if idx < tracks.len() { play_single(mut s, tracks[idx]) }
+        return
+    }
+    play_list_at(mut s, tracks, idx)
     s.lib.mix.queued = s.page == .Mix && !s.lib.mix.tracks.is_empty()
 }
 
@@ -430,6 +439,33 @@ priv fn on_next_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
     prefetch_upcoming(mut s)
 }
 
+priv fn radio_seed_at(s: State, ids: Vec<u32>, video_id: str) -> Option<u64> {
+    for i in 0..ids.len() {
+        let .Some(t) = s.lib.tracks.get_view(ids[i].to_u64()) else { continue }
+        if t.id == video_id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn queue_radio(mut s: State, move ids: Vec<u32>, seed_at: Option<u64>) {
+    match seed_at {
+        .Some(pos) => s.queue.start(move ids, pos)
+        .None => s.queue.append_radio(ids)
+    }
+}
+
+priv fn on_radio_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
+    if video_id != s.radio_pending { return }
+    if video_id != s.now_id() { return }
+    s.radio_pending = ""
+    if tracks.is_empty() { return }
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    let seed_at = radio_seed_at(s, ids, video_id)
+    queue_radio(mut s, move ids, seed_at)
+    prefetch_upcoming(mut s)
+}
+
 priv fn on_stream_resolved(mut s: State, video_id: str, move info: StreamInfo) {
     let ahead = video_id == s.prefetch_id
     if ahead { s.prefetch_id = "" }
@@ -519,6 +555,7 @@ priv fn on_stream_failed(mut s: State, track_idx: u32, move reason: str) {
 priv fn on_worker_net(mut s: State, move msg: Msg) {
     match move msg {
         .NextLoaded { video_id, tracks } => on_next_loaded(mut s, video_id, move tracks)
+        .RadioLoaded { video_id, tracks } => on_radio_loaded(mut s, video_id, move tracks)
         .LyricsLoaded { result } => on_lyrics_loaded(mut s, move result)
         other => on_search_news(mut s, move other)
     }
@@ -563,7 +600,7 @@ priv fn on_net_error(mut s: State, move detail: str) {
 }
 
 priv fn is_worker_net(msg: Msg) -> bool {
-    msg is .SearchLoaded { .. } | .SearchFailed(_) | .SearchFound { .. } | .NextLoaded { .. } | .LyricsLoaded { .. } | .MixLoaded { .. } | .MixMore { .. } | .LibraryLoaded { .. } || is_likes_msg(msg)
+    msg is .SearchLoaded { .. } | .SearchFailed(_) | .SearchFound { .. } | .NextLoaded { .. } | .RadioLoaded { .. } | .LyricsLoaded { .. } | .MixLoaded { .. } | .MixMore { .. } | .LibraryLoaded { .. } || is_likes_msg(msg)
 }
 
 priv fn is_worker_media(msg: Msg) -> bool {

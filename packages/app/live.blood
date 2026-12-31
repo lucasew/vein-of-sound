@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 @derive(Copy, Eq, Show)
 pub enum Verdict { Good, Broken, Blocked }
@@ -97,7 +97,7 @@ priv fn open_sample(lock: innertube.Lock) -> bool needs { std.sys.Process, inner
 }
 
 priv fn check_lock(helper: str) -> Verdict needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc, innertube.JscUnlock } {
-    let .Some(dir) = (try std.os.temp_dir(std.sys.temp_dir(), "bloodym-live")).ok() else { return note("premium", .Broken, "no temporary folder") }
+    let .Some(dir) = (try std.os.temp_dir(std.sys.temp_dir(), "vein-live")).ok() else { return note("premium", .Broken, "no temporary folder") }
     defer { let _ = (try std.sys.Fs.remove_tree(dir)).ok() }
     let lock = innertube.Lock { helper: helper.clone(), dir: dir.clone(), patient: true }
     if !lock.renew() { return note("premium", .Broken, "the player script could not be prepared") }

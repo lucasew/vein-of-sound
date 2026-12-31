@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 pub fn draw_app(s: core.State, mut v: tui.View<core.Msg>) {
     v.col(tui.Box { width: .Fill, height: .Fill, background: c_back() }) { mut v =>

@@ -2,12 +2,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+mkdir -p out
+if [ ! -x out/vein ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/vein 2>/dev/null)" ]; then
+  blood build vein.main --opt 1 -o out/vein >/dev/null
+fi
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
 refuses() {
   local status=0
-  linux/bloodym-unlock "$@" >"$dir/said" 2>"$dir/why" || status=$?
+  out/vein unlock "$@" >"$dir/said" 2>"$dir/why" || status=$?
   [ "$status" = 1 ] && [ ! -s "$dir/said" ] && [ "$(wc -l <"$dir/why")" = 1 ] || { echo "not refused in one line: $*"; exit 1; }
 }
 
@@ -17,7 +21,7 @@ echo 'x{{{' >"$dir/broken.js"
 printf '\xff\xfe' >"$dir/binary.js"
 : >"$dir/empty.js"
 
-[ "$(linux/bloodym-unlock unlock "$dir/good.js" abc xyz)" = $'s:abc\nn:xyz' ]
+[ "$(out/vein unlock unlock "$dir/good.js" abc xyz)" = $'s:abc\nn:xyz' ]
 for name in half broken binary empty missing; do refuses unlock "$dir/$name.js" abc xyz; done
 refuses prepare "$dir/broken.js" "$dir/out.js"
 [ ! -e "$dir/out.js" ]

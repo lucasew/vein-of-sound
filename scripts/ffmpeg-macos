@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+if [[ "$(uname -s)" != Darwin ]]; then
+  echo "ffmpeg-macos: build this on macOS or provide packages/audio/macdeps" >&2
+  exit 1
+fi
+
+VERSION=9.1
+SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+PREFIX="$root/out/ffmpeg-macos"
+STAMP="$PREFIX/.built-$(shasum -a 256 "$0" | cut -c1-16)"
+if [[ -f "$STAMP" ]]; then
+  exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+curl -fsSL --retry 5 --retry-all-errors -o "$work/ffmpeg.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"
+echo "$SHA256  $work/ffmpeg.tar.xz" | shasum -a 256 -c - >/dev/null
+tar -xf "$work/ffmpeg.tar.xz" -C "$work"
+cd "$work/ffmpeg-$VERSION"
+
+rm -rf "$PREFIX"
+./configure --prefix="$PREFIX" --enable-static --disable-shared --enable-pic \
+  --disable-autodetect --disable-everything --disable-programs --disable-doc --disable-debug \
+  --disable-avdevice --disable-avfilter --disable-swscale \
+  --enable-protocol=file,http,https,tcp,tls \
+  --enable-demuxer=mov,matroska,ogg,aac,mp3,wav,flac \
+  --enable-decoder=aac,opus,vorbis,mp3,flac,pcm_s16le \
+  --enable-parser=aac,opus,vorbis,mpegaudio,flac \
+  --enable-securetransport \
+  --extra-cflags='-mmacosx-version-min=15.0' --extra-ldflags='-mmacosx-version-min=15.0' >"$work/log"
+make -j"$(getconf _NPROCESSORS_ONLN)" install STRIP=true >>"$work/log" 2>&1 || { tail -40 "$work/log" >&2; exit 1; }
+cp COPYING.LGPLv2.1 "$PREFIX/FFmpeg-LGPL.txt"
+touch "$STAMP"
+
+rm -rf "$root/packages/audio/macdeps"
+mkdir -p "$root/packages/audio/macdeps/lib"
+cp -aL "$PREFIX/include" "$root/packages/audio/macdeps/include"
+for f in "$PREFIX"/lib/*.a; do
+  b="$(basename "$f")"
+  cp -L "$f" "$root/packages/audio/macdeps/lib/$b"
+done
+echo "out/ffmpeg-macos (FFmpeg $VERSION, audio only, LGPL) + packages/audio/macdeps"

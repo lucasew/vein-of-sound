@@ -7,3 +7,11 @@
 __pycache__/
 *.pyc
 /.claude/
+/packages/audio/macdeps
+/packages/audio/lindeps
+/packages/helpers/macdeps
+/build/
+/artifacts/
+/dist/
+
+/release/

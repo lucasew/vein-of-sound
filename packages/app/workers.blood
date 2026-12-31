@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 pub layer FromTerminal(waker: terminal.Waker): lanes.Front needs { terminal.TermWakeSys } {
     fn ring() { let _ = waker.wake() }

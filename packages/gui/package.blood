@@ -1,14 +1,13 @@
 Package {
     name: "gui"
     version: "0.1.0"
-    entry: "gui.main"
     ffi: Ffi {
         symbols: ["bym_glass_*", "bym_now_*"]
         linux: Link {
             c_sources: ["c/glass_linux.c", "c/title_bar_linux.c", "c/now_playing_linux.c"]
             include_dirs: ["c"]
             c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra"]
-            libs: ["wayland-client", "xcb"]
+            libs: ["wayland-client", "xcb", "dbus-1"]
             ld_flags: ["-pthread"]
         }
         macos: Link {
@@ -27,6 +26,7 @@ Package {
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "tls", source: .Blood, caps: [.Fs] }
         Dep { name: "core" }
+        Dep { name: "assets", allow_ffi: true }
         Dep { name: "lanes", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "innertube", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "audio", allow_ffi: true }

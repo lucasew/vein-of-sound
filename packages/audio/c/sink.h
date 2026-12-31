@@ -1,5 +1,5 @@
-#ifndef BLOODYM_SINK_H
-#define BLOODYM_SINK_H
+#ifndef VEIN_SINK_H
+#define VEIN_SINK_H
 
 #include <stdint.h>
 

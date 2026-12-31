@@ -1,5 +1,5 @@
-#ifndef BLOODYM_CHUNK_IO_H
-#define BLOODYM_CHUNK_IO_H
+#ifndef VEIN_CHUNK_IO_H
+#define VEIN_CHUNK_IO_H
 
 #include <libavformat/avformat.h>
 #include <stdint.h>

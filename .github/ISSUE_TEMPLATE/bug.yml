@@ -19,7 +19,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Bloodym version and system
-      placeholder: Bloodym 1.0.0, macOS 15.5
+      label: Vein of Sound version and system
+      placeholder: Vein of Sound 1.0.0, macOS 15.5
     validations:
       required: true

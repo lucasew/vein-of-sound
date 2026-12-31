@@ -1,0 +1,48 @@
+name: Autorelease
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      new_version:
+        description: 'New tag version'
+        type: choice
+        default: 'patch'
+        options:
+          - patch
+          - minor
+          - major
+  schedule:
+    - cron: '0 2 * * 6' # saturday 2am
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: write
+
+jobs:
+  autorelease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup git config
+        run: |
+          git config user.name actions-bot
+          git config user.email actions-bot@users.noreply.github.com
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+      - name: Install dependencies
+        run: mise run install
+      - name: Check the packager
+        run: mise run package:check
+      - name: Release
+        if: github.event.inputs.new_version != '' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ github.event.inputs.new_version }}
+        run: 'mise release "$NEW_VERSION"'

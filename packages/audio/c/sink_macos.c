@@ -1,8 +1,12 @@
 #include "deadline.h"
 #include "sink.h"
 
+#if __has_include(<AudioToolbox/AudioToolbox.h>)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
+#else
+#include "mac_audio_min.h"
+#endif
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>

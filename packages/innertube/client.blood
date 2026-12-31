@@ -83,6 +83,17 @@ priv struct MixBody {
 }
 
 @derive(std.Json)
+priv struct RadioBody {
+    context: WebContext = WebContext {}
+    playlistId: str
+    videoId: str
+    params: str = "wAEB"
+    isAudioOnly: bool = true
+    enablePersistentPlaylistPanel: bool = true
+    tunerSettingValue: str = "AUTOMIX_SETTING_NORMAL"
+}
+
+@derive(std.Json)
 priv struct PlayerClient {
     clientName: str = "VISIONOS"
     clientVersion: str = "0.1"
@@ -282,6 +293,14 @@ priv fn fetch_queue(account: Account, playlist_id: str) -> Vec<core.Track> needs
     let raw = post_as(account, "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body)?
     let next = parse_next(raw.view_of()) ?? NextResult { queue_broken: true }
     if next.queue_broken { fail change_in(PLAYLIST_PART) }
+    next.tracks
+}
+
+pub fn fetch_radio(account: Account, video_id: str) -> Vec<core.Track> needs { http.Client, std.sys.Clock } fails { Error } {
+    let body = std.json.encode(RadioBody { playlistId: "RDAMVM$video_id", videoId: video_id.clone() })
+    let raw = post_as(account, "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body)?
+    let next = parse_next(raw.view_of()) ?? NextResult { queue_broken: true }
+    if next.queue_broken { fail change_in(NEXT_PART) }
     next.tracks
 }
 

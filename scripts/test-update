@@ -12,23 +12,24 @@ flags=(-O2 -Wall -Wextra -Werror -Wno-unused-parameter -mmacosx-version-min=15.0
 identity="${CODESIGN_IDENTITY:--}"
 sign=(env "HOME=$owner" codesign --force --sign "$identity")
 if [ "$identity" = - ]; then checks=(-fsanitize=address,undefined); else checks=(); sign+=(--options runtime); fi
-clang "${flags[@]}" -g -fobjc-arc ${checks[@]+"${checks[@]}"} "-DBLOODYM_FEED=\"file://$dir/site/latest.json\"" \
-  -framework Foundation -framework Security macos/update.m -o "$dir/bloodym-update"
+clang "${flags[@]}" -g -fobjc-arc ${checks[@]+"${checks[@]}"} "-DVEIN_FEED=\"file://$dir/site/latest.json\"" \
+  -framework Foundation -framework Security \
+  packages/helpers/c/update_macos.m scripts/helper_update_main.c -o "$dir/vein-update"
 
 fail() { echo "test-update: $1" >&2; exit 1; }
 
 make_app() {
-  local app="$1/Bloodym.app" version="$2" name="$3"
+  local app="$1/Vein of Sound.app" version="$2" name="$3"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS"
-  clang "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/bloodym-gui"
-  cp "$dir/bloodym-update" "$app/Contents/MacOS/"
+  clang "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/vein"
+  cp "$dir/vein-update" "$app/Contents/MacOS/"
   cp macos/Info.plist "$app/Contents/Info.plist"
   plutil -remove CFBundleIconFile "$app/Contents/Info.plist" 2>/dev/null || true
   plutil -replace LSBackgroundOnly -bool YES "$app/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string "$name" "$app/Contents/Info.plist"
   plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
-  "${sign[@]}" "$app/Contents/MacOS/bloodym-update" 2>/dev/null
+  "${sign[@]}" "$app/Contents/MacOS/vein-update" 2>/dev/null
   if [ "$identity" = - ]; then
     "${sign[@]}" "-r=designated => identifier \"$name\"" "$app" 2>/dev/null
   else
@@ -38,27 +39,27 @@ make_app() {
 
 announce() {
   local version="$1" digest="$2"
-  printf '{"tag_name":"v%s","assets":[{"name":"Bloodym.dmg","digest":"sha256:%s","browser_download_url":"file://%s/site/Bloodym.dmg"}]}' \
+  printf '{"tag_name":"v%s","assets":[{"name":"Vein-of-Sound.dmg","digest":"sha256:%s","browser_download_url":"file://%s/site/Vein-of-Sound.dmg"}]}' \
     "$version" "$digest" "$dir" > "$dir/site/latest.json"
 }
 
 press_image() {
   local name="$1" version="$2" id="$3"
   make_app "$dir/$name" "$version" "$id"
-  [ "$name" != changed ] || echo x >> "$dir/$name/Bloodym.app/Contents/MacOS/bloodym-update"
-  hdiutil create -quiet -volname Bloodym -srcfolder "$dir/$name" -format UDZO "$dir/$name.dmg"
+  [ "$name" != changed ] || echo x >> "$dir/$name/Vein of Sound.app/Contents/MacOS/vein-update"
+  hdiutil create -quiet -volname "Vein of Sound" -srcfolder "$dir/$name" -format UDZO "$dir/$name.dmg"
 }
 
 publish() {
-  cp "$dir/$1.dmg" "$dir/site/Bloodym.dmg"
+  cp "$dir/$1.dmg" "$dir/site/Vein-of-Sound.dmg"
   announce 1.0.10 "$(shasum -a 256 "$dir/$1.dmg" | cut -d' ' -f1)"
 }
 
-ask() { "$dir/here/Bloodym.app/Contents/MacOS/bloodym-gui" "$1" 2>/dev/null || true; }
+ask() { "$dir/here/Vein of Sound.app/Contents/MacOS/vein" "$1" 2>/dev/null || true; }
 expect() { local got; got="$(ask "$1" | tail -1)"; [ "$got" = "$2" ] || fail "$3: $1 said '$got', not '$2'"; }
 refuses() { local got; got="$(ask fetch)"; case "$got" in *ready*) fail "$1 was accepted" ;; esac; }
 
-mine=io.github.gusquadri.bloodym.updatetest
+mine=io.github.lucasew.vein-of-sound.updatetest
 jobs=()
 press_image good 1.0.10 "$mine" & jobs+=($!)
 press_image stranger 1.0.10 "$mine.other" & jobs+=($!)
@@ -67,7 +68,7 @@ press_image old 1.0.8 "$mine" & jobs+=($!)
 make_app "$dir/here" 1.0.9 "$mine"
 for job in "${jobs[@]}"; do wait "$job" || fail "could not make a test image"; done
 
-"$dir/bloodym-update" check >/dev/null 2>&1 && fail "the helper served a stranger"
+"$dir/vein-update" check >/dev/null 2>&1 && fail "the helper served a stranger"
 
 expect check "" "no feed"
 announce 1.0.9 00
@@ -92,7 +93,7 @@ expect install "" "nothing downloaded"
 publish good
 expect fetch "ready 1.0.10" "download"
 expect check "ready 1.0.10" "downloaded already"
-[ -z "$(ls "$HOME/Library/Caches/bloodym/update" | grep -v '^Bloodym.app$')" ] || fail "the download left files behind"
+[ -z "$(ls "$HOME/Library/Caches/vein-of-sound/update" | grep -v '^Vein of Sound.app$')" ] || fail "the download left files behind"
 
 chmod u-w "$dir/here"
 expect check "manual 1.0.10" "a folder that cannot be changed"
@@ -101,7 +102,7 @@ chmod u+w "$dir/here"
 expect install done "install"
 for _ in $(seq 100); do [ -s "$dir/here/opened" ] && break; sleep 0.1; done
 [ "$(cat "$dir/here/opened" 2>/dev/null)" = 1.0.10 ] || fail "the new version did not open"
-codesign --verify --deep --strict "$dir/here/Bloodym.app"
+codesign --verify --deep --strict "$dir/here/Vein of Sound.app"
 expect check none "after the update"
-[ ! -e "$HOME/Library/Caches/bloodym/update/Bloodym.app" ] || fail "the old version was kept"
+[ ! -e "$HOME/Library/Caches/vein-of-sound/update/Vein of Sound.app" ] || fail "the old version was kept"
 echo "checked updates: versions, checksum, signer, tampering, download, swap and reopening"
