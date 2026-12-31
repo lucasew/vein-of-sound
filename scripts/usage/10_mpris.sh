@@ -10,7 +10,6 @@ fi
 mkdir -p out
 dir=$(mktemp -d out/mpris.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
-clang -std=gnu17 -g -Wall -Wextra -Werror -pthread -Ipackages/gui/c \
-  $(pkg-config --cflags dbus-1) packages/gui/c/now_playing_linux.c scripts/mpris_test.c \
-  $(pkg-config --libs dbus-1) -o "$dir/mpris_test"
+scripts/cc -std=gnu17 -g -Wall -Wextra -Werror -pthread -Ipackages/gui/c \
+  packages/gui/c/now_playing_linux.c scripts/mpris_test.c -ldl -o "$dir/mpris_test"
 dbus-run-session -- "$dir/mpris_test"

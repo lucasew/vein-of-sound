@@ -5,10 +5,17 @@ cd "$(dirname "$0")/../.."
 mkdir -p out
 dir=$(mktemp -d out/audio.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
-build() { clang -std=c17 -Wall -Wextra -pthread -Ipackages/audio/c "$@"; }
+case "$(uname -m)" in
+  x86_64 | amd64) arch=amd64 ;;
+  aarch64 | arm64) arch=arm64 ;;
+  *) arch=amd64 ;;
+esac
+ff="out/ffmpeg-linux-$arch"
+[[ -d "$ff/include" ]] || scripts/ffmpeg "$arch" >/dev/null
+build() { scripts/cc -std=c17 -Wall -Wextra -pthread -Ipackages/audio/c "$@"; }
 
-build scripts/engine_test.c packages/audio/c/chunk_io.c \
-  $(pkg-config --cflags --libs libavformat libavcodec libavutil libswresample) -o "$dir/engine_test"
+build -I"$ff/include" scripts/engine_test.c packages/audio/c/chunk_io.c \
+  -L"$ff/lib" -lavformat -lavcodec -lavutil -lswresample -lmbedtls -lm -ldl -o "$dir/engine_test"
 if [ "$(uname)" = Darwin ]; then
   build -Iscripts/fakes scripts/sink_linux_test.c -o "$dir/sink_linux_test"
 else

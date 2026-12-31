@@ -69,9 +69,9 @@ if [ -n "$FILES" ]; then
   )
 fi
 steps+=(
-  "check|blood check"
-  "lint|blood lint"
-  "tests|blood test"
+  "check|bash scripts/blood.sh check"
+  "lint|bash scripts/blood.sh lint"
+  "tests|bash scripts/blood.sh test --release"
   "usage|scripts/run_usage.sh"
 )
 

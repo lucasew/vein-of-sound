@@ -95,6 +95,9 @@ static AVDictionary *chunk_opts(BymChunkIo *r, int64_t pos, int64_t end) {
     av_dict_set(&opts, "icy", "0", 0);
     av_dict_set_int(&opts, "rw_timeout", BYM_SILENCE_US, 0);
     if (r->ua[0]) av_dict_set(&opts, "user_agent", r->ua, 0);
+#ifdef __linux__
+    av_dict_set(&opts, "ca_file", "/etc/ssl/certs/ca-certificates.crt", 0);
+#endif
     return opts;
 }
 

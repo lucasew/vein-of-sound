@@ -2,39 +2,19 @@
 
 Releases are automated with [GoReleaser](https://goreleaser.com/) and `svu`.
 
-There are two workflows:
-
-- `.github/workflows/autorelease.yml` runs on pushes, pull requests, weekly and on manual `workflow_dispatch`. Pick `patch`, `minor` or `major` to create the next tag with `svu` and start the release.
-- `.github/workflows/release.yml` builds the artifacts on GitHub runners and publishes them with GoReleaser. The macOS job builds and signs `Vein of Sound.app` and creates `Vein-of-Sound.dmg`; the Linux jobs build `Vein-of-Sound-amd64.deb`, `Vein-of-Sound-arm64.deb` and the FFmpeg source archive. The publish job writes `checksums.txt` and runs `goreleaser release --clean`, which uploads the artifacts to the GitHub release.
+The single Ubuntu job in `.github/workflows/autorelease.yml` follows the same Autorelease flow as `rterm`: `mise run install`, `mise run ci`, and on manual `workflow_dispatch` (`patch`, `minor` or `major`) `mise release`. The release task tags with `svu`, runs `goreleaser release --clean`, and pushes the tag after publishing. GoReleaser cross-builds the macOS DMG, the Linux amd64 and arm64 `.deb` packages with `zig cc`, the FFmpeg source archive, `checksums.txt`, and publishes all of them to the GitHub release.
 
 `.svu.yml` keeps tags without a `v` prefix (`0.2.0`). The version in the tag becomes the app and package version.
 
-You can also create a release by hand:
-
-```sh
-git tag 0.2.0
-git push origin 0.2.0
-```
-
-or let `mise release patch` / `mise release minor` / `mise release major` do it.
+Run the workflow with `workflow_dispatch`, or run `mise release patch` / `mise release minor` / `mise release major` on the release host. The task tags, publishes with GoReleaser and pushes the tag after success.
 
 Before releasing, run `scripts/live-check` on your own connection: it plays a real song. `CODESIGN_IDENTITY="Developer ID Application" scripts/test-update` tries an update with your real signature.
 
 The published release contains the files the in-app updates expect: `Vein-of-Sound.dmg` for macOS and `Vein-of-Sound-amd64.deb` / `Vein-of-Sound-arm64.deb` for Linux. Keep the same Developer ID team and bundle identifier (`io.github.lucasew.vein-of-sound`), because installed apps refuse an update from another signer.
 
-## One-time setup
+## Signing
 
-In the GitHub repository, open **Settings → Environments** and create an environment named `release`. Add yourself as a required reviewer, so that only trusted runs can start a signed build. Then add these environment secrets:
-
-| Secret | Value |
-| --- | --- |
-| `MACOS_CERTIFICATE` | The Developer ID Application certificate with its private key, exported from Keychain Access as a `.p12` file and encoded with `base64 -i certificate.p12` |
-| `MACOS_CERTIFICATE_PASSWORD` | The password chosen for that export |
-| `NOTARY_KEY` | The full text of the App Store Connect API key, `AuthKey_<key id>.p8` |
-| `NOTARY_KEY_ID` | The key ID in that file name |
-| `NOTARY_ISSUER` | The issuer ID shown above the keys in App Store Connect |
-
-Never commit any of these. Pull requests from forks cannot read them. Without `MACOS_CERTIFICATE`, the macOS job still builds an ad-hoc signed DMG for testing.
+The cross-built DMG is ad-hoc signed by the pure-Go packager so it opens on macOS. A notarized Developer ID build can still be made on your own Mac.
 
 ## On your own Mac
 

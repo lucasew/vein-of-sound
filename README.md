@@ -54,22 +54,22 @@ The Mac app updates itself. It asks GitHub for a newer version when it opens and
 **Linux** (Ubuntu 24.04 or later, Debian 13 or later): download the file for your processor from the [latest release](https://github.com/lucasew/vein-of-sound/releases/latest), `Vein-of-Sound-amd64.deb` for Intel and AMD with AVX2 or `Vein-of-Sound-arm64.deb` for Armv8.2 with dot product, such as a Raspberry Pi 5. Then install it:
 
 ```sh
-sudo apt install ./Vein-of-Sound-*.deb
+sudo dpkg -i ./Vein-of-Sound-*.deb
 ```
 
 Vein of Sound is then in your applications menu. `vein` opens the desktop app and `vein tui` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Vein of Sound. On other systems, build it from source as described below.
 
 ## Build from source
 
-Vein of Sound is written in [Blood](https://blood-lang.org) `0.0.28`.
+Vein of Sound is written in [Blood](https://blood-lang.org); [mise](https://mise.jdx.dev/) installs the toolchain.
 
 ### Mac
 
-Install Blood, the Xcode Command Line Tools, zig and Go, then:
+Install [mise](https://mise.jdx.dev/), then:
 
 ```sh
-scripts/ffmpeg-macos
-blood build vein.main --opt 3 -o out/vein
+mise run install
+bash scripts/build-bin out/vein
 ./out/vein gui   # desktop
 ./out/vein tui   # terminal
 ```
@@ -78,11 +78,11 @@ blood build vein.main --opt 3 -o out/vein
 
 ### Linux
 
-Install clang, lld, pkg-config, FFmpeg, PulseAudio, Wayland, XCB, xkbcommon, fontconfig, HarfBuzz, FreeType, D-Bus and GnuTLS development packages, wgpu-native 29.0.1.1, Python 3 and `lizard` (the same packages installed by the Linux jobs in `.github/workflows/ci.yml`), then:
+Install [mise](https://mise.jdx.dev/), then:
 
 ```sh
-blood pkg fetch
-blood build vein.main --opt 3 -o out/vein
+mise run install
+bash scripts/build-bin out/vein
 ./out/vein gui
 ```
 
@@ -92,7 +92,7 @@ The Linux build embeds the helper scripts in the `vein` binary; they are started
 
 If [yt-dlp](https://github.com/yt-dlp/yt-dlp) is installed, Vein of Sound falls back to it for songs it cannot open itself.
 
-On x86-64, `scripts/package-linux` builds the `.deb` for x86-64-v2, so that it also runs on processors without AVX2; set `BLOOD_CPU=x86-64-v3` to build it for newer ones only.
+Releases cross-build `Vein-of-Sound-amd64.deb` for x86-64-v2, so that it also runs on processors without AVX2; set `BLOOD_CPU=x86-64-v3` to build it for newer ones only.
 
 ### Try it offline
 
@@ -147,7 +147,7 @@ blood test
 `scripts/test-macos` tests the Mac helpers, `scripts/perf` measures speed, and `scripts/live-check` searches YouTube Music and plays a few seconds of a real song without sound. `./out/vein gui --shot out/shots` saves pictures of the main screens.
 
 - [Architecture](docs/architecture.md): how the packages fit together
-- [Releasing](docs/releasing.md): how a signed Mac release is made
+- [Releasing](docs/releasing.md): how a release is made
 
 ## License
 

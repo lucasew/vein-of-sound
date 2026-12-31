@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/anchore/quill/quill"
 )
 
 func runTool(name string, args ...string) error {
@@ -21,7 +23,22 @@ func runTool(name string, args ...string) error {
 // signBundle codesigns the helper tools and the app bundle on macOS. Other
 // platforms skip signing so the same packager remains usable for cross builds.
 func signBundle(cfg config, app string) error {
-	if runtime.GOOS != "darwin" || cfg.AllowNonMachO {
+	if cfg.AllowNonMachO {
+		return nil
+	}
+	if runtime.GOOS != "darwin" {
+		signCfg, err := quill.NewSigningConfigFromPEMs(app, "", "", "", false)
+		if err != nil {
+			return fmt.Errorf("prepare bundle signature: %w", err)
+		}
+		if cfg.Entitlements != "" {
+			if _, err := os.Stat(cfg.Entitlements); err == nil {
+				signCfg = signCfg.WithEntitlements(cfg.Entitlements)
+			}
+		}
+		if err := quill.Sign(*signCfg); err != nil {
+			return fmt.Errorf("sign bundle: %w", err)
+		}
 		return nil
 	}
 	identity := os.Getenv("CODESIGN_IDENTITY")

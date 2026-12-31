@@ -6,8 +6,8 @@ cd "$root"
 
 mode="${1:-build}"
 case "$mode" in
-  build | --from-build | --smoke) ;;
-  *) echo "usage: $0 [--from-build|--smoke]" >&2; exit 2 ;;
+  build | --from-dist | --from-build | --smoke) ;;
+  *) echo "usage: $0 [--from-dist|--from-build|--smoke]" >&2; exit 2 ;;
 esac
 
 version="${VERSION:-}"
@@ -34,22 +34,29 @@ if [[ "$mode" == "--smoke" ]]; then
   binary="$root/build/Vein-of-Sound-stub"
   printf '#!/bin/sh\nexit 0\n' >"$binary"
   chmod +x "$binary"
+elif [[ "$mode" == "--from-dist" ]]; then
+  for candidate in \
+    "$root/dist/vein_aarch64-macos/vein" \
+    "$root/dist/vein_darwin_arm64/vein" \
+    "$root/dist/vein_aarch64-apple-darwin/vein"; do
+    if [[ -f "$candidate" ]]; then binary="$candidate"; break; fi
+  done
+  [[ -n "$binary" ]] || { echo "package-dmg: no Darwin binary in dist/; run goreleaser or drop --from-dist" >&2; exit 1; }
 elif [[ "$mode" == "--from-build" ]]; then
-  binary="$root/build/release/Vein of Sound.app/Contents/MacOS/Vein-of-Sound"
-  [[ -f "$binary" ]] || { echo "package-dmg: no built binary at $binary" >&2; exit 1; }
+  for candidate in \
+    "$root/build/release/Vein of Sound.app/Contents/MacOS/Vein-of-Sound" \
+    "$root/build/cross-src/app/dist/.build/veinofsound-darwin-arm64"; do
+    if [[ -f "$candidate" ]]; then binary="$candidate"; break; fi
+  done
+  [[ -n "$binary" ]] || { echo "package-dmg: no built binary under build/; run package-dmg without --from-build" >&2; exit 1; }
 else
-  if [[ ! -d "$root/packages/audio/macdeps/include" ]]; then
+  if [[ ! -d "$root/out/ffmpeg-macos/include" ]]; then
     bash "$root/scripts/ffmpeg-macos"
   fi
   mkdir -p "$root/build/release"
-  if [[ "$(uname -s)" = Darwin ]]; then
-    blood build vein.main --opt 3 -o "$root/build/release/vein-mac-binary"
-    binary="$root/build/release/vein-mac-binary"
-  else
-    VERSION="$version" bash "$root/scripts/build-target.sh" darwin-arm64-app \
-      "$root/build/release/Vein of Sound.app"
-    binary="$root/build/release/Vein of Sound.app/Contents/MacOS/Vein-of-Sound"
-  fi
+  VERSION="$version" bash "$root/scripts/build-target.sh" darwin-arm64-app \
+    "$root/build/release/Vein of Sound.app"
+  binary="$root/build/release/Vein of Sound.app/Contents/MacOS/Vein-of-Sound"
 fi
 
 resources="$root/build/resources"
@@ -73,11 +80,7 @@ flags=(
   -entitlements "$root/macos/jit.entitlements"
 )
 [[ "$mode" == "--smoke" ]] && flags+=(-allow-non-macho)
-if [[ "$mode" == "--smoke" ]]; then
-  flags+=(-arm64 "$binary")
-else
-  flags+=(-arm64 "$binary")
-fi
+flags+=(-arm64 "$binary")
 
 if ! command -v go >/dev/null 2>&1; then
   echo "package-dmg: go not found; run with mise so Go is on PATH" >&2

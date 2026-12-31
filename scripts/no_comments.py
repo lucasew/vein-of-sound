@@ -8,7 +8,7 @@ import tokenize
 from pathlib import Path
 
 ALLOWED = re.compile(r"^(upstream|spec|legal): \S+ — \S.*$")
-SKIPPED_DIRS = {"node_modules", ".git", "dist", "build", ".venv", "venv", "target", "__pycache__", "out"}
+SKIPPED_DIRS = {"node_modules", ".git", "dist", "build", ".venv", "venv", "target", "__pycache__", "out", "lindeps", "macdeps"}
 JS = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
 CLIKE = JS | {".blood", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp"}
 SUFFIXES = {".py", ".sh", ".rb"} | CLIKE

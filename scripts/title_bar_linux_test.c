@@ -1,3 +1,5 @@
+#define BYM_XCB_DIRECT 1
+#define BYM_WAYLAND_DIRECT 1
 #include "title_bar_linux.c"
 #undef NDEBUG
 #include <assert.h>

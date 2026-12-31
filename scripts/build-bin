@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+out="${1:-}"
+if [[ -z "$out" ]]; then
+  echo "usage: $0 <out>" >&2
+  exit 2
+fi
+shift
+case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+cd "$root"
+mkdir -p "$(dirname "$out")"
+case "$(uname -s)" in
+  Linux)
+    case "$(uname -m)" in
+      x86_64 | amd64) arch=amd64 ;;
+      aarch64 | arm64) arch=arm64 ;;
+      *) echo "build-bin: unsupported arch $(uname -m)" >&2; exit 2 ;;
+    esac
+    work="$root/build/native"
+    rm -rf "$work"
+    mkdir -p "$work"
+    VERSION="${VERSION:-}" bash "$root/scripts/build-target.sh" "linux-$arch-appimage" "$work/vein.AppImage" >&2
+    raw="$root/build/cross-src/app/dist/.build/veinofsound-linux-$arch"
+    cp "$raw" "$out"
+    rm -rf "$root/build/cross-src/app/dist" "$work"
+    ;;
+  Darwin)
+    work="$root/build/native"
+    rm -rf "$work"
+    mkdir -p "$work"
+    VERSION="${VERSION:-}" bash "$root/scripts/build-target.sh" darwin-arm64-app "$work/Vein of Sound.app" >&2
+    cp "$work/Vein of Sound.app/Contents/MacOS/Vein-of-Sound" "$out"
+    rm -rf "$root/build/cross-src/app/dist" "$work"
+    ;;
+  *)
+    echo "build-bin: unsupported system $(uname -s)" >&2
+    exit 2
+    ;;
+esac

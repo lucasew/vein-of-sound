@@ -10,11 +10,11 @@ trap 'rm -rf "$dir"' EXIT
 scripts/test-update &
 updates=$!
 flags=(-fobjc-arc -O2 -Wall -Wextra -Werror -mmacosx-version-min=15.0 -Ipackages/gui/c)
-clang "${flags[@]}" -c packages/gui/c/now_playing_macos.m -o "$dir/now_playing.o"
-clang "${flags[@]}" -g -fsanitize=address,undefined scripts/now_playing_test.m \
+scripts/cc "${flags[@]}" -c packages/gui/c/now_playing_macos.m -o "$dir/now_playing.o"
+scripts/cc "${flags[@]}" -g -fsanitize=address,undefined scripts/now_playing_test.m \
   -framework Cocoa -framework MediaPlayer -o "$dir/now_playing_test"
 "$dir/now_playing_test"
-clang "${flags[@]}" -Ipackages/innertube/c -g -fsanitize=address,undefined \
+scripts/cc "${flags[@]}" -Ipackages/innertube/c -g -fsanitize=address,undefined \
   packages/innertube/c/jsc_unlock_macos.m scripts/jsc_unlock_test.m \
   -framework Foundation -framework JavaScriptCore -o "$dir/jsc_unlock_test"
 "$dir/jsc_unlock_test" "$dir"

@@ -6,8 +6,18 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import lizard
-import lizard_languages
+try:
+    import lizard
+    import lizard_languages
+except ModuleNotFoundError:
+    import shutil
+    exe = shutil.which("lizard")
+    if exe:
+        root = Path(exe).resolve().parents[1]
+        for candidate in root.glob("lib/python*/site-packages"):
+            sys.path.insert(0, str(candidate))
+    import lizard
+    import lizard_languages
 
 MAX_CCN = 6
 MAX_LENGTH = 40
@@ -23,7 +33,7 @@ BLOOD_FN = re.compile(r"^\s*(?:pub\s+|priv\s+)?fn\s+([A-Za-z0-9_.]+)")
 BRANCH_WORD = re.compile(r"\b(?:if|while|for|loop|catch)\b")
 BRANCH_OP = re.compile(r"&&|\|\||\?\?")
 CONTROL_OPEN = re.compile(r"\b(?:if|else|while|for|loop|match|try|catch)\b")
-SKIP_DIRS = {".git", "out", "target", ".blood", "__pycache__"}
+SKIP_DIRS = {".git", "out", "target", ".blood", "__pycache__", "lindeps", "macdeps"}
 
 
 @dataclass
@@ -206,8 +216,25 @@ def describe(path, fn):
     )
 
 
+def readable(path):
+    return lizard_languages.get_reader_for(str(path)) is not None
+
+
+def allowed_file(path):
+    return path.is_file() and not SKIP_DIRS & set(path.parts) and readable(path)
+
+
+def source_paths(path):
+    if path.is_dir():
+        return [str(q) for q in sorted(path.rglob("*")) if allowed_file(q)]
+    return [str(path)] if readable(path) else []
+
+
 def sources(paths):
-    return [path for path in paths if Path(path).is_dir() or lizard_languages.get_reader_for(path)]
+    found = []
+    for raw in paths:
+        found.extend(source_paths(Path(raw)))
+    return found
 
 
 def lizard_violations(paths, ranges_for):

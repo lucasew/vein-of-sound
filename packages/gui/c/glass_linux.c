@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <xcb/xcb.h>
+#include "xcb_min.h"
 
 #define GLASS_MAX_WINS 16u
 #define GLASS_WM_WITHDRAWN 0u
