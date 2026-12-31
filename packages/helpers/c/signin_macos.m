@@ -202,8 +202,179 @@ int vein_signin_cmd(const char *verb_c) {
 }
 
 #else
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef void *VP;
+
+typedef struct {
+    const char *name;
+    size_t off;
+    size_t size;
+} AuthSym;
+
+typedef struct {
+    void *objc_lib;
+    void *sec_lib;
+    void *cf_lib;
+    VP (*get_class)(const char *);
+    VP (*sel)(const char *);
+    void *msg;
+    VP (*pool_push)(void);
+    void (*pool_pop)(VP);
+    int (*sec_copy)(VP, VP *);
+    int (*sec_delete)(VP);
+    VP k_class;
+    VP k_generic;
+    VP k_service;
+    VP k_account;
+    VP k_return;
+    VP k_true;
+    VP cls_dict;
+    VP cls_str;
+    int ready;
+} Auth;
+
+static Auth auth;
+static pthread_once_t auth_once = PTHREAD_ONCE_INIT;
+
+static VP a_send0(VP obj, const char *name) {
+    return ((VP (*)(VP, VP))auth.msg)(obj, auth.sel(name));
+}
+
+static VP a_send_cstr(VP obj, const char *name, const char *arg) {
+    return ((VP (*)(VP, VP, const char *))auth.msg)(obj, auth.sel(name), arg);
+}
+
+static void a_send2v(VP obj, const char *name, VP a, VP b) {
+    ((void (*)(VP, VP, VP, VP))auth.msg)(obj, auth.sel(name), a, b);
+}
+
+static unsigned long a_send_ulong(VP obj, const char *name) {
+    return ((unsigned long (*)(VP, VP))auth.msg)(obj, auth.sel(name));
+}
+
+static const void *a_send_ptr(VP obj, const char *name) {
+    return ((const void *(*)(VP, VP))auth.msg)(obj, auth.sel(name));
+}
+
+static int take_auth_sym(VP lib, const char *name, void *slot, size_t size) {
+    void *sym = dlsym(lib, name);
+    if (!sym) return 0;
+    memcpy(slot, &sym, size);
+    return 1;
+}
+
+static VP read_auth_const(VP lib, const char *name) {
+    void *sym = dlsym(lib, name);
+    VP value = NULL;
+    if (sym) memcpy(&value, sym, sizeof(value));
+    return value;
+}
+
+static int load_auth_core(void) {
+    auth.objc_lib = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_LOCAL);
+    auth.sec_lib = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY | RTLD_LOCAL);
+    auth.cf_lib = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_LAZY | RTLD_LOCAL);
+    if (!auth.objc_lib || !auth.sec_lib || !auth.cf_lib) return 0;
+    static const AuthSym objc_syms[] = {
+        { "objc_getClass", offsetof(Auth, get_class), sizeof(auth.get_class) },
+        { "sel_registerName", offsetof(Auth, sel), sizeof(auth.sel) },
+        { "objc_msgSend", offsetof(Auth, msg), sizeof(auth.msg) },
+        { "objc_autoreleasePoolPush", offsetof(Auth, pool_push), sizeof(auth.pool_push) },
+        { "objc_autoreleasePoolPop", offsetof(Auth, pool_pop), sizeof(auth.pool_pop) },
+    };
+    for (size_t i = 0; i < sizeof(objc_syms) / sizeof(objc_syms[0]); i++) {
+        if (!take_auth_sym(auth.objc_lib, objc_syms[i].name, (char *)&auth + objc_syms[i].off, objc_syms[i].size)) return 0;
+    }
+    static const AuthSym sec_syms[] = {
+        { "SecItemCopyMatching", offsetof(Auth, sec_copy), sizeof(auth.sec_copy) },
+        { "SecItemDelete", offsetof(Auth, sec_delete), sizeof(auth.sec_delete) },
+    };
+    for (size_t i = 0; i < sizeof(sec_syms) / sizeof(sec_syms[0]); i++) {
+        if (!take_auth_sym(auth.sec_lib, sec_syms[i].name, (char *)&auth + sec_syms[i].off, sec_syms[i].size)) return 0;
+    }
+    return 1;
+}
+
+static int load_auth_consts(void) {
+    static const struct { const char *name; size_t off; int cf; } items[] = {
+        { "kSecClass", offsetof(Auth, k_class), 0 },
+        { "kSecClassGenericPassword", offsetof(Auth, k_generic), 0 },
+        { "kSecAttrService", offsetof(Auth, k_service), 0 },
+        { "kSecAttrAccount", offsetof(Auth, k_account), 0 },
+        { "kSecReturnData", offsetof(Auth, k_return), 0 },
+        { "kCFBooleanTrue", offsetof(Auth, k_true), 1 },
+    };
+    for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
+        VP value = read_auth_const(items[i].cf ? auth.cf_lib : auth.sec_lib, items[i].name);
+        if (!value) return 0;
+        *(VP *)((char *)&auth + items[i].off) = value;
+    }
+    return 1;
+}
+
+static int load_auth_classes(void) {
+    auth.cls_dict = auth.get_class("NSMutableDictionary");
+    auth.cls_str = auth.get_class("NSString");
+    return auth.cls_dict != NULL && auth.cls_str != NULL;
+}
+
+static void init_auth(void) {
+    if (!load_auth_core()) return;
+    if (!load_auth_consts()) return;
+    if (!load_auth_classes()) return;
+    auth.ready = 1;
+}
+
+static VP vault_dict(void) {
+    VP dict = a_send0(auth.cls_dict, "dictionary");
+    if (!dict) return NULL;
+    VP service = a_send_cstr(auth.cls_str, "stringWithUTF8String:", "vein-of-sound");
+    VP account = a_send_cstr(auth.cls_str, "stringWithUTF8String:", "youtube-music");
+    a_send2v(dict, "setObject:forKey:", auth.k_generic, auth.k_class);
+    a_send2v(dict, "setObject:forKey:", service, auth.k_service);
+    a_send2v(dict, "setObject:forKey:", account, auth.k_account);
+    return dict;
+}
+
+static int signin_session(void) {
+    if (!auth.ready) return 1;
+    VP pool = auth.pool_push();
+    VP dict = vault_dict();
+    if (dict) a_send2v(dict, "setObject:forKey:", auth.k_true, auth.k_return);
+    VP found = NULL;
+    int rc = dict ? auth.sec_copy((VP)dict, &found) : -1;
+    int ok = 1;
+    if (rc == 0 && found) {
+        const void *bytes = a_send_ptr(found, "bytes");
+        unsigned long len = a_send_ulong(found, "length");
+        if (bytes && len) fwrite(bytes, 1, len, stdout);
+        fputc('\n', stdout);
+        ok = fflush(stdout) == 0 ? 0 : 1;
+    }
+    auth.pool_pop(pool);
+    return ok;
+}
+
+static int signin_signout(void) {
+    if (!auth.ready) return 1;
+    VP pool = auth.pool_push();
+    VP dict = vault_dict();
+    int rc = dict ? auth.sec_delete((VP)dict) : -1;
+    auth.pool_pop(pool);
+    return rc == 0 || rc == -25300 ? 0 : 1;
+}
+
 int vein_signin_cmd(const char *verb) {
-    (void)verb;
+    if (!verb) return 2;
+    pthread_once(&auth_once, init_auth);
+    if (strcmp(verb, "session") == 0) return signin_session();
+    if (strcmp(verb, "signout") == 0) return signin_signout();
     return 2;
 }
 #endif
