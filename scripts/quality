@@ -3,29 +3,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-GATE_ON_HOST="${GATE_ON_HOST:-0}"
 SRC_DIR="${SRC_DIR:-packages}"
-
-in_container() {
-  [ -n "${LEAN_CODE_IN_CONTAINER:-}" ] || [ -f /.dockerenv ] || [ -f /run/.containerenv ]
-}
-
-has_devcontainer() {
-  [ -f .devcontainer/devcontainer.json ] || [ -f .devcontainer.json ]
-}
-
-rerun_in_container() {
-  if ! command -v devcontainer >/dev/null; then
-    echo "quality: FAIL (the repo has a dev container but the devcontainer CLI is missing: npm install -g @devcontainers/cli)"
-    exit 1
-  fi
-  devcontainer up --workspace-folder . >/dev/null || { echo "quality: FAIL (devcontainer up failed)"; exit 1; }
-  exec devcontainer exec --workspace-folder . --remote-env LEAN_CODE_IN_CONTAINER=1 scripts/quality "$@"
-}
-
-if [ "$GATE_ON_HOST" != 1 ] && has_devcontainer && ! in_container; then
-  rerun_in_container "$@"
-fi
 
 turn_start() {
   cat "$(git rev-parse --git-path lean-code-turn)" 2>/dev/null

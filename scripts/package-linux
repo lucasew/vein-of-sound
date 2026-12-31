@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "package-linux: $1" >&2; exit 1; }
 
-[ "$(uname -s)" = Linux ] || fail "run this in the dev container"
+[ "$(uname -s)" = Linux ] || fail "run this on Linux"
 
 VERSION="${VERSION:-0.0.0}"
 STAGE=out/deb

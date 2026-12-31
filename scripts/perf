@@ -3,13 +3,4 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-in_container() {
-  [ -n "${LEAN_CODE_IN_CONTAINER:-}" ] || [ -f /.dockerenv ] || [ -f /run/.containerenv ]
-}
-
-if [ -f .devcontainer/devcontainer.json ] && ! in_container; then
-  devcontainer up --workspace-folder . >/dev/null
-  exec devcontainer exec --workspace-folder . --remote-env LEAN_CODE_IN_CONTAINER=1 scripts/perf "$@"
-fi
-
 python3 scripts/perf-measure | python3 scripts/perf_check.py "$@"

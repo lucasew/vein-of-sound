@@ -78,17 +78,17 @@ blood build vein.main --opt 3 -o out/vein
 
 ### Linux
 
-The dev container has everything needed:
+Install clang, lld, pkg-config, FFmpeg, PulseAudio, Wayland, XCB, xkbcommon, fontconfig, HarfBuzz, FreeType, D-Bus and GnuTLS development packages, wgpu-native 29.0.1.1, Python 3 and `lizard` (the same packages installed by the Linux jobs in `.github/workflows/ci.yml`), then:
 
 ```sh
-devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . blood build vein.main --opt 3 -o out/vein
-devcontainer exec --workspace-folder . ./out/vein gui
+blood pkg fetch
+blood build vein.main --opt 3 -o out/vein
+./out/vein gui
 ```
 
 `./out/vein tui` starts the terminal version. All modes live in the same binary: `vein gui`, `vein tui`, `vein signin`, `vein unlock`, `vein update`.
 
-Signing in needs a desktop session with a keyring, so run the app outside the container. The Linux build embeds the helper scripts in the `vein` binary; they are started with `vein signin` and `vein unlock`. The package names are for Ubuntu and Debian.
+The Linux build embeds the helper scripts in the `vein` binary; they are started with `vein signin` and `vein unlock`. The package names are for Ubuntu and Debian.
 
 If [yt-dlp](https://github.com/yt-dlp/yt-dlp) is installed, Vein of Sound falls back to it for songs it cannot open itself.
 

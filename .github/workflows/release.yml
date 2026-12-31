@@ -96,18 +96,39 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
-      - name: Build the dev container
-        run: docker build -t vein-of-sound-dev .devcontainer
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl git pkg-config clang-19 lld-19 libc6-dev \
+            libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
+            libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev \
+            libxcb1-dev libxcb-randr0-dev libfreetype-dev libharfbuzz-dev \
+            libfontconfig-dev fonts-noto-cjk libdbus-1-dev dbus libgnutls28-dev \
+            mesa-vulkan-drivers libvulkan1 unzip dpkg-dev make nasm patchelf \
+            python3 python3-pip python3-gi gir1.2-javascriptcoregtk-4.1 time xz-utils
+          sudo ln -sf /usr/bin/clang-19 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/clang++-19 /usr/local/bin/clang++
+          sudo ln -sf /usr/bin/lld-19 /usr/local/bin/lld
+          mkdir -p /tmp/wgpu
+          curl -fsSL "https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-$(uname -m)-release.zip" -o /tmp/wgpu/wgpu.zip
+          unzip -q /tmp/wgpu/wgpu.zip -d /tmp/wgpu
+          sudo mkdir -p /usr/local/include/webgpu /usr/local/lib
+          sudo cp /tmp/wgpu/include/webgpu/*.h /usr/local/include/webgpu/
+          sudo cp /tmp/wgpu/lib/libwgpu_native.so /usr/local/lib/
+          sudo ldconfig
+          rm -rf /tmp/wgpu
+          python3 -m pip install --user --break-system-packages lizard
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
       - name: Build the package with our own FFmpeg
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           ARCH: ${{ matrix.arch }}
         run: |
           version="${TAG#v}"
-          docker run --rm --user root -e HOME=/home/ubuntu -e VERSION="$version" -v "$PWD:/work" -w /work vein-of-sound-dev \
-            bash -ec 'blood pkg fetch
-              scripts/ffmpeg
-              scripts/package-linux'
+          blood pkg fetch
+          scripts/ffmpeg
+          VERSION="$version" scripts/package-linux
           mkdir -p release
           cp "out/Vein-of-Sound-$ARCH.deb" "release/Vein-of-Sound-$ARCH.deb"
           if [ "$ARCH" = amd64 ]; then
