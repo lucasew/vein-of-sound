@@ -12,21 +12,16 @@ shift 2
 
 prefix="$(bash "$root/scripts/prepare-bloody-cc.sh")"
 blood_bin="${BLOOD:-$(command -v blood)}"
-if [[ "$target" == darwin-* ]]; then
-  bash "$root/scripts/mac-helpers-lib.sh"
-fi
 version="${VERSION:-}"
 if [[ -z "$version" ]]; then
   version="$(git -C "$root" describe --tags --exact-match 2>/dev/null || git -C "$root" describe --tags --always 2>/dev/null || echo 0.1.0)"
 fi
 
-app="$root/build/mac-src"
+app="$root/build/mac-src/app"
 rm -rf "$app"
 mkdir -p "$app"
 cp -a "$root/packages" "$root/assets" "$root/fixtures" "$root/package.lock" "$root/workspace.blood" "$app/"
 if [[ -d "$root/packages/audio/macdeps" ]]; then :; fi
-perl -0pi -e 's/c_sources: \["c\/glass_macos\.m", "c\/now_playing_macos\.m"\]/c_sources: []/' "$app/packages/gui/package.blood"
-perl -0pi -e 's/c_sources: \["c\/jsc_unlock_macos\.m"\]/c_sources: []/' "$app/packages/innertube/package.blood"
 cat >"$app/workspace.blood" <<'WORKSPACE'
 Workspace {
     members: [".", "packages/innertube", "packages/audio", "packages/core", "packages/lanes", "packages/app", "packages/gui", "packages/helpers"]
@@ -41,13 +36,7 @@ Package {
     name: "vein_mac"
     version: "0.1.0"
     entry: "vein_mac.main"
-    ffi: Ffi {
-        symbols: ["*", "@indirect"]
-        macos: Link {
-            libs: ["vein_uimac"]
-            ld_flags: ["-Lui-macdeps"]
-        }
-    }
+    ffi: Ffi { symbols: ["*", "@indirect"] }
     deps: [
         Dep { name: "vein", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "gui", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
@@ -128,8 +117,5 @@ TBD
 done
 
 mkdir -p "$(dirname "$out")"
-if [[ "$target" == darwin-* ]]; then
-  bash "$root/scripts/mac-ui-lib.sh" "$app/ui-macdeps"
-fi
 PATH="$(dirname "$blood_bin"):$PATH" ZIG="$prefix/bin/zig" BLOOD="$blood_bin" \
   "$prefix/bin/bloody-apps" build "$target" --dir "$app" --version "$version" --out "$out" "$@"

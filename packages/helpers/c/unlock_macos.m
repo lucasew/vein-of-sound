@@ -1,3 +1,4 @@
+#if __has_include(<Foundation/Foundation.h>)
 #import <Foundation/Foundation.h>
 #import <JavaScriptCore/JavaScriptCore.h>
 
@@ -79,3 +80,18 @@ int vein_unlock_solve(const char *script_c, const char *sig_c, const char *pace_
         return unlock([NSString stringWithUTF8String:script_c], [NSString stringWithUTF8String:sig_c], [NSString stringWithUTF8String:pace_c]);
     }
 }
+
+#else
+int vein_unlock_prepare(const char *raw, const char *out) {
+    (void)raw;
+    (void)out;
+    return 1;
+}
+
+int vein_unlock_solve(const char *script, const char *sig, const char *pace) {
+    (void)script;
+    (void)sig;
+    (void)pace;
+    return 1;
+}
+#endif

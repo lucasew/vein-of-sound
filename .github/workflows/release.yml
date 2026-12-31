@@ -64,7 +64,6 @@ jobs:
           else
             export CODESIGN_IDENTITY="-"
           fi
-          export MACOS_SDK="$(xcrun --show-sdk-path)"
           version="${TAG#v}"
           VERSION="$version" bash scripts/package-dmg.sh
           mkdir -p release

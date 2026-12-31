@@ -43,7 +43,6 @@ else
   fi
   mkdir -p "$root/build/release"
   if [[ "$(uname -s)" = Darwin ]]; then
-    bash "$root/scripts/mac-helpers-lib.sh"
     blood build vein.main --opt 3 -o "$root/build/release/vein-mac-binary"
     binary="$root/build/release/vein-mac-binary"
   else

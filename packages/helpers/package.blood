@@ -8,10 +8,10 @@ Package {
             include_dirs: ["c"]
         }
         macos: Link {
+            c_sources: ["c/signin_macos.m", "c/update_macos.m", "c/unlock_macos.m"]
             include_dirs: ["c"]
-            libs: ["vein_helpers"]
+            c_flags: ["-fobjc-arc", "-O2", "-Wall", "-Wextra"]
             frameworks: ["Cocoa", "WebKit", "Security", "Foundation", "JavaScriptCore"]
-            ld_flags: ["-Lmacdeps"]
         }
     }
 }

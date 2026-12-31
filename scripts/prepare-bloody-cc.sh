@@ -147,7 +147,7 @@ EOF
 chmod +x "$prefix/bin/blood-cc"
 
 src="$cache/bloody-apps-src-$commit"
-if [[ -f "$src/package.blood" ]] && { ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq 'let host_src = if platform == "mac" { "" }' "$src/src/build.blood"; }; then
+if [[ -f "$src/package.blood" ]] && grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
   rm -rf "$src"
 fi
 if [[ ! -f "$src/package.blood" ]]; then
@@ -173,27 +173,8 @@ if [[ ! -f "$src/package.blood" ]]; then
   mv "$tmp" "$src"
 fi
 
-perl -0pi -e 's/if raw\.len\(\) > 0 && !raw\.contains\("examples_shared"\) \{/if raw.len() > 0 && raw.contains("examples_shared") {/g' "$src/src/build.blood"
-if ! grep -Fq 'raw.contains("examples_shared") {' "$src/src/build.blood"; then
-  echo "prepare-bloody-cc: failed to patch build.blood lock handling" >&2
-  exit 1
-fi
-perl -0pi -e 's/let host_src = if platform == "mac" \{\n        std\.text\.replace\(mac_ffi_host_source\(\), "namespace bloody_mac_ffi\\n", ""\)\n    \}/let host_src = if platform == "mac" { "" }/s' "$src/src/build.blood"
-if ! grep -Fq 'let host_src = if platform == "mac" { "" }' "$src/src/build.blood"; then
-  echo "prepare-bloody-cc: failed to patch build.blood macOS host selection" >&2
-  exit 1
-fi
-
-if ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq "store_u32_le" "$src/src/mac_ffi.blood"; then
-  patch -p1 -d "$src" --batch < "$root/scripts/bloody-apps-mac-host.patch"
-fi
-if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood" || ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq "store_u32_le" "$src/src/mac_ffi.blood"; then
-  echo "prepare-bloody-cc: failed to patch mac host" >&2
-  exit 1
-fi
-
 cli="$prefix/bin/bloody-apps"
-cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256|mac_cg_cache=3|mac_frameworks=2|mac_srgb=1|mac_fastfill=1|mac_scale=1"
+cli_stamp="commit=$commit|blood=$blood_bin"
 if [[ ! -x "$cli" || "$(cat "$prefix/bloody-apps.stamp" 2>/dev/null || true)" != "$cli_stamp" ]]; then
   tmpcli="$prefix/bin/bloody-apps.tmp"
   rm -f "$tmpcli"

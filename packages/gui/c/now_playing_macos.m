@@ -182,23 +182,319 @@ int32_t bym_now_take(BymNowOrder *out) {
 
 #else
 #include "now_playing.h"
-/* Cross build: keep the media-key surface quiet without MediaPlayer headers. */
-int32_t bym_now_open(int32_t wake_fd) {
-    (void)wake_fd;
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void *VoidPtr;
+enum { ORDERS_KEPT = 16 };
+
+typedef struct {
+    const char *name;
+    uint32_t kind;
+    uint32_t needs;
+} WireSpec;
+
+typedef struct {
+    const char *name;
+    size_t off;
+    size_t size;
+} SymSpec;
+
+typedef struct {
+    VoidPtr objc_lib;
+    VoidPtr mp_lib;
+    VoidPtr (*get_class)(const char *);
+    VoidPtr (*sel)(const char *);
+    void *msg_send;
+    VoidPtr (*pool_push)(void);
+    void (*pool_pop)(VoidPtr);
+    VoidPtr k_title;
+    VoidPtr k_artist;
+    VoidPtr k_album;
+    VoidPtr k_duration;
+    VoidPtr k_elapsed;
+    VoidPtr k_rate;
+    VoidPtr k_default_rate;
+    VoidPtr k_media_type;
+    VoidPtr cls_dict;
+    VoidPtr cls_number;
+    VoidPtr cls_string;
+    VoidPtr center;
+    VoidPtr commands;
+    VoidPtr cmds[6];
+    VoidPtr targets[6];
+    int ready;
+} Runtime;
+
+static Runtime rt;
+static pthread_once_t rt_once = PTHREAD_ONCE_INIT;
+static pthread_mutex_t desk_lock = PTHREAD_MUTEX_INITIALIZER;
+static BymNowOrder desk_orders[ORDERS_KEPT];
+static uint32_t desk_count;
+static uint32_t desk_allows;
+static int32_t desk_wake = -1;
+
+static VoidPtr send0(VoidPtr obj, const char *name) {
+    return ((VoidPtr (*)(VoidPtr, VoidPtr))rt.msg_send)(obj, rt.sel(name));
+}
+
+static VoidPtr send1(VoidPtr obj, const char *name, VoidPtr arg) {
+    return ((VoidPtr (*)(VoidPtr, VoidPtr, VoidPtr))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static void send1v(VoidPtr obj, const char *name, VoidPtr arg) {
+    ((void (*)(VoidPtr, VoidPtr, VoidPtr))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static void send2v(VoidPtr obj, const char *name, VoidPtr a, VoidPtr b) {
+    ((void (*)(VoidPtr, VoidPtr, VoidPtr, VoidPtr))rt.msg_send)(obj, rt.sel(name), a, b);
+}
+
+static void send_bool(VoidPtr obj, const char *name, bool arg) {
+    ((void (*)(VoidPtr, VoidPtr, bool))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static void send_ulong(VoidPtr obj, const char *name, unsigned long arg) {
+    ((void (*)(VoidPtr, VoidPtr, unsigned long))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static VoidPtr send_double(VoidPtr obj, const char *name, double arg) {
+    return ((VoidPtr (*)(VoidPtr, VoidPtr, double))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static VoidPtr send_ll(VoidPtr obj, const char *name, long long arg) {
+    return ((VoidPtr (*)(VoidPtr, VoidPtr, long long))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static VoidPtr send_cstr(VoidPtr obj, const char *name, const char *arg) {
+    return ((VoidPtr (*)(VoidPtr, VoidPtr, const char *))rt.msg_send)(obj, rt.sel(name), arg);
+}
+
+static double send_ret_double(VoidPtr obj, const char *name) {
+    return ((double (*)(VoidPtr, VoidPtr))rt.msg_send)(obj, rt.sel(name));
+}
+
+static int take_sym(VoidPtr lib, const char *name, void *slot, size_t size) {
+    void *sym = dlsym(lib, name);
+    if (!sym) return 0;
+    memcpy(slot, &sym, size);
+    return 1;
+}
+
+static int load_core(void) {
+    rt.objc_lib = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_LOCAL);
+    if (!rt.objc_lib) return 0;
+    rt.mp_lib = dlopen("/System/Library/Frameworks/MediaPlayer.framework/MediaPlayer", RTLD_LAZY | RTLD_LOCAL);
+    if (!rt.mp_lib) return 0;
+    static const SymSpec syms[] = {
+        { "objc_getClass", offsetof(Runtime, get_class), sizeof(rt.get_class) },
+        { "sel_registerName", offsetof(Runtime, sel), sizeof(rt.sel) },
+        { "objc_msgSend", offsetof(Runtime, msg_send), sizeof(rt.msg_send) },
+        { "objc_autoreleasePoolPush", offsetof(Runtime, pool_push), sizeof(rt.pool_push) },
+        { "objc_autoreleasePoolPop", offsetof(Runtime, pool_pop), sizeof(rt.pool_pop) },
+    };
+    for (size_t i = 0; i < sizeof(syms) / sizeof(syms[0]); i++) {
+        if (!take_sym(rt.objc_lib, syms[i].name, (char *)&rt + syms[i].off, syms[i].size)) return 0;
+    }
+    return 1;
+}
+
+static VoidPtr read_const(const char *name) {
+    void *sym = dlsym(rt.mp_lib, name);
+    VoidPtr value = NULL;
+    if (sym) memcpy(&value, sym, sizeof(value));
+    return value;
+}
+
+static int load_constants(void) {
+    static const struct { const char *name; size_t off; } items[] = {
+        { "MPMediaItemPropertyTitle", offsetof(Runtime, k_title) },
+        { "MPMediaItemPropertyArtist", offsetof(Runtime, k_artist) },
+        { "MPMediaItemPropertyAlbumTitle", offsetof(Runtime, k_album) },
+        { "MPMediaItemPropertyPlaybackDuration", offsetof(Runtime, k_duration) },
+        { "MPNowPlayingInfoPropertyElapsedPlaybackTime", offsetof(Runtime, k_elapsed) },
+        { "MPNowPlayingInfoPropertyPlaybackRate", offsetof(Runtime, k_rate) },
+        { "MPNowPlayingInfoPropertyDefaultPlaybackRate", offsetof(Runtime, k_default_rate) },
+        { "MPNowPlayingInfoPropertyMediaType", offsetof(Runtime, k_media_type) },
+    };
+    for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
+        VoidPtr value = read_const(items[i].name);
+        if (!value) return 0;
+        *(VoidPtr *)((char *)&rt + items[i].off) = value;
+    }
+    return 1;
+}
+
+static int load_centers(void) {
+    rt.cls_dict = rt.get_class("NSMutableDictionary");
+    rt.cls_number = rt.get_class("NSNumber");
+    rt.cls_string = rt.get_class("NSString");
+    VoidPtr cls_center = rt.get_class("MPNowPlayingInfoCenter");
+    VoidPtr cls_commands = rt.get_class("MPRemoteCommandCenter");
+    if (!rt.cls_dict || !rt.cls_number || !rt.cls_string) return 0;
+    if (!cls_center || !cls_commands) return 0;
+    rt.center = send0(cls_center, "defaultCenter");
+    rt.commands = send0(cls_commands, "sharedCommandCenter");
+    return rt.center != NULL && rt.commands != NULL;
+}
+
+static int push_order(uint32_t kind, uint32_t needs, uint64_t pos_ms) {
+    pthread_mutex_lock(&desk_lock);
+    int taken = desk_wake >= 0 && (desk_allows & needs) && desk_count < ORDERS_KEPT;
+    if (taken) {
+        desk_orders[desk_count++] = (BymNowOrder){ .pos_ms = pos_ms, .kind = kind };
+        ssize_t rung = write(desk_wake, "", 1);
+        (void)rung;
+    }
+    pthread_mutex_unlock(&desk_lock);
+    return taken;
+}
+
+static long seek_event(VoidPtr event) {
+    double at = send_ret_double(event, "positionTime");
+    if (!(at >= 0.0)) return 0;
+    if (at > 1e9) return 0;
+    push_order(BYM_ORDER_SEEK, BYM_CAN_SEEK, (uint64_t)(at * 1000.0 + 0.5));
     return 0;
 }
 
-void bym_now_close(void) {}
+static void wire_plain(VoidPtr cmd, uint32_t kind, uint32_t needs, VoidPtr *target) {
+    typedef long (^Handler)(VoidPtr);
+    if (!cmd) return;
+    Handler hand = ^long(VoidPtr event) {
+        (void)event;
+        return push_order(kind, needs, 0);
+    };
+    *target = send1(cmd, "addTargetWithHandler:", (VoidPtr)hand);
+}
+
+static void wire_commands(void) {
+    static const WireSpec wires[] = {
+        { "playCommand", BYM_ORDER_PLAY, BYM_CAN_PLAY },
+        { "pauseCommand", BYM_ORDER_PAUSE, BYM_CAN_PLAY },
+        { "togglePlayPauseCommand", BYM_ORDER_TOGGLE, BYM_CAN_PLAY },
+        { "nextTrackCommand", BYM_ORDER_NEXT, BYM_CAN_NEXT },
+        { "previousTrackCommand", BYM_ORDER_PREV, BYM_CAN_PREV },
+    };
+    for (size_t i = 0; i < sizeof(wires) / sizeof(wires[0]); i++) {
+        rt.cmds[i] = send0(rt.commands, wires[i].name);
+        wire_plain(rt.cmds[i], wires[i].kind, wires[i].needs, &rt.targets[i]);
+    }
+    rt.cmds[5] = send0(rt.commands, "changePlaybackPositionCommand");
+    if (rt.cmds[5]) {
+        typedef long (^SeekHandler)(VoidPtr);
+        SeekHandler hand = ^long(VoidPtr event) { return seek_event(event); };
+        rt.targets[5] = send1(rt.cmds[5], "addTargetWithHandler:", (VoidPtr)hand);
+    }
+}
+
+static void init_runtime(void) {
+    if (!load_core()) return;
+    if (!load_constants()) return;
+    if (!load_centers()) return;
+    wire_commands();
+    rt.ready = 1;
+}
+
+static void enable_cmd(VoidPtr cmd, int on) {
+    if (cmd) send_bool(cmd, "setEnabled:", on != 0);
+}
+
+static void apply_allows(uint32_t allows) {
+    pthread_mutex_lock(&desk_lock);
+    desk_allows = allows;
+    pthread_mutex_unlock(&desk_lock);
+    enable_cmd(rt.cmds[1], (allows & BYM_CAN_PLAY) != 0);
+    enable_cmd(rt.cmds[2], (allows & BYM_CAN_PLAY) != 0);
+    enable_cmd(rt.cmds[3], (allows & BYM_CAN_NEXT) != 0);
+    enable_cmd(rt.cmds[4], (allows & BYM_CAN_PREV) != 0);
+    enable_cmd(rt.cmds[5], (allows & BYM_CAN_SEEK) != 0);
+}
+
+int32_t bym_now_open(int32_t wake_fd) {
+    pthread_once(&rt_once, init_runtime);
+    if (!rt.ready) return 0;
+    pthread_mutex_lock(&desk_lock);
+    desk_wake = wake_fd;
+    desk_count = 0;
+    desk_allows = 0;
+    pthread_mutex_unlock(&desk_lock);
+    apply_allows(0);
+    return 1;
+}
+
+static void clear_center(void) {
+    send1v(rt.center, "setNowPlayingInfo:", NULL);
+    send_ulong(rt.center, "setPlaybackState:", 3);
+}
+
+void bym_now_close(void) {
+    if (!rt.ready) return;
+    pthread_mutex_lock(&desk_lock);
+    desk_wake = -1;
+    desk_count = 0;
+    desk_allows = 0;
+    pthread_mutex_unlock(&desk_lock);
+    for (size_t i = 0; i < 6; i++) enable_cmd(rt.cmds[i], 0);
+    clear_center();
+}
+
+static VoidPtr make_str(const uint8_t *bytes, size_t len) {
+    char *buf = malloc(len + 1);
+    if (!buf) return NULL;
+    if (len > 0 && bytes) memcpy(buf, bytes, len);
+    buf[len] = 0;
+    VoidPtr str = send_cstr(rt.cls_string, "stringWithUTF8String:", buf);
+    free(buf);
+    return str;
+}
+
+static void put_str(VoidPtr dict, VoidPtr key, const uint8_t *bytes, size_t len) {
+    VoidPtr val = make_str(bytes, len);
+    if (dict && key && val) send2v(dict, "setObject:forKey:", val, key);
+}
+
+static void put_num(VoidPtr dict, VoidPtr key, double value) {
+    VoidPtr val = send_double(rt.cls_number, "numberWithDouble:", value);
+    if (dict && key && val) send2v(dict, "setObject:forKey:", val, key);
+}
+
+static void put_int(VoidPtr dict, VoidPtr key, long long value) {
+    VoidPtr val = send_ll(rt.cls_number, "numberWithLongLong:", value);
+    if (dict && key && val) send2v(dict, "setObject:forKey:", val, key);
+}
+
+static VoidPtr build_info(const uint8_t *title, size_t title_len, const uint8_t *artist, size_t artist_len,
+                          const uint8_t *album, size_t album_len, const BymNowFacts *facts) {
+    VoidPtr dict = send0(rt.cls_dict, "dictionary");
+    if (!dict) return NULL;
+    put_str(dict, rt.k_title, title, title_len);
+    put_str(dict, rt.k_artist, artist, artist_len);
+    put_str(dict, rt.k_album, album, album_len);
+    put_int(dict, rt.k_media_type, 1);
+    if (facts->dur_ms) put_num(dict, rt.k_duration, (double)facts->dur_ms / 1000.0);
+    put_num(dict, rt.k_elapsed, (double)facts->pos_ms / 1000.0);
+    put_num(dict, rt.k_rate, facts->state == BYM_NOW_PLAYING ? 1.0 : 0.0);
+    put_num(dict, rt.k_default_rate, 1.0);
+    return dict;
+}
 
 void bym_now_show(const uint8_t *title, size_t title_len, const uint8_t *artist, size_t artist_len,
                   const uint8_t *album, size_t album_len, const BymNowFacts *facts) {
-    (void)title;
-    (void)title_len;
-    (void)artist;
-    (void)artist_len;
-    (void)album;
-    (void)album_len;
-    (void)facts;
+    if (!rt.ready || !facts) return;
+    apply_allows(facts->allows);
+    if (facts->state == BYM_NOW_STOPPED) return clear_center();
+    VoidPtr pool = rt.pool_push();
+    VoidPtr dict = build_info(title, title_len, artist, artist_len, album, album_len, facts);
+    send1v(rt.center, "setNowPlayingInfo:", dict);
+    send_ulong(rt.center, "setPlaybackState:", facts->state == BYM_NOW_PAUSED ? 2 : 1);
+    rt.pool_pop(pool);
 }
 
 void bym_now_art(const uint8_t *rgba, size_t len, uint32_t side) {
@@ -208,7 +504,15 @@ void bym_now_art(const uint8_t *rgba, size_t len, uint32_t side) {
 }
 
 int32_t bym_now_take(BymNowOrder *out) {
-    (void)out;
-    return 0;
+    if (!out) return 0;
+    pthread_mutex_lock(&desk_lock);
+    int any = desk_count > 0;
+    if (any) {
+        *out = desk_orders[0];
+        desk_count -= 1;
+        memmove(desk_orders, desk_orders + 1, desk_count * sizeof(BymNowOrder));
+    }
+    pthread_mutex_unlock(&desk_lock);
+    return any;
 }
 #endif

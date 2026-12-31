@@ -1,3 +1,4 @@
+#if __has_include(<Foundation/Foundation.h>)
 #import <CommonCrypto/CommonDigest.h>
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
@@ -348,3 +349,10 @@ int vein_update_cmd(const char *verb_c) {
         return run([NSString stringWithUTF8String:verb_c]);
     }
 }
+
+#else
+int vein_update_cmd(const char *verb) {
+    (void)verb;
+    return 2;
+}
+#endif

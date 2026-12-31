@@ -1,3 +1,4 @@
+#if __has_include(<Cocoa/Cocoa.h>)
 #import <Cocoa/Cocoa.h>
 #import <Security/Security.h>
 #import <WebKit/WebKit.h>
@@ -199,3 +200,10 @@ int vein_signin_cmd(const char *verb_c) {
         return run_verb([NSString stringWithUTF8String:verb_c]);
     }
 }
+
+#else
+int vein_signin_cmd(const char *verb) {
+    (void)verb;
+    return 2;
+}
+#endif
