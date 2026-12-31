@@ -192,6 +192,7 @@ int32_t bym_now_take(BymNowOrder *out) {
 #include <unistd.h>
 
 typedef void *VoidPtr;
+typedef struct { double w, h; } Size2;
 enum { ORDERS_KEPT = 16 };
 
 typedef struct {
@@ -222,9 +223,23 @@ typedef struct {
     VoidPtr k_rate;
     VoidPtr k_default_rate;
     VoidPtr k_media_type;
+    VoidPtr k_artwork;
     VoidPtr cls_dict;
     VoidPtr cls_number;
     VoidPtr cls_string;
+    VoidPtr cls_data;
+    VoidPtr cls_image;
+    VoidPtr cls_artwork;
+    VoidPtr cg_lib;
+    VoidPtr k_srgb;
+    VoidPtr (*cg_space_name)(VoidPtr);
+    VoidPtr (*cg_provider_data)(VoidPtr);
+    VoidPtr (*cg_image_create)(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, VoidPtr, uint32_t, VoidPtr, VoidPtr, bool, int);
+    void (*cg_image_release)(VoidPtr);
+    void (*cg_space_release)(VoidPtr);
+    void (*cg_provider_release)(VoidPtr);
+    VoidPtr artwork;
+    VoidPtr art_image;
     VoidPtr center;
     VoidPtr commands;
     VoidPtr cmds[6];
@@ -305,12 +320,14 @@ static int load_core(void) {
     return 1;
 }
 
-static VoidPtr read_const(const char *name) {
-    void *sym = dlsym(rt.mp_lib, name);
+static VoidPtr read_const_lib(VoidPtr lib, const char *name) {
+    void *sym = dlsym(lib, name);
     VoidPtr value = NULL;
     if (sym) memcpy(&value, sym, sizeof(value));
     return value;
 }
+
+static VoidPtr read_const(const char *name) { return read_const_lib(rt.mp_lib, name); }
 
 static int load_constants(void) {
     static const struct { const char *name; size_t off; } items[] = {
@@ -322,6 +339,7 @@ static int load_constants(void) {
         { "MPNowPlayingInfoPropertyPlaybackRate", offsetof(Runtime, k_rate) },
         { "MPNowPlayingInfoPropertyDefaultPlaybackRate", offsetof(Runtime, k_default_rate) },
         { "MPNowPlayingInfoPropertyMediaType", offsetof(Runtime, k_media_type) },
+        { "MPMediaItemPropertyArtwork", offsetof(Runtime, k_artwork) },
     };
     for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
         VoidPtr value = read_const(items[i].name);
@@ -335,13 +353,35 @@ static int load_centers(void) {
     rt.cls_dict = rt.get_class("NSMutableDictionary");
     rt.cls_number = rt.get_class("NSNumber");
     rt.cls_string = rt.get_class("NSString");
+    rt.cls_data = rt.get_class("NSData");
+    rt.cls_image = rt.get_class("NSImage");
+    rt.cls_artwork = rt.get_class("MPMediaItemArtwork");
     VoidPtr cls_center = rt.get_class("MPNowPlayingInfoCenter");
     VoidPtr cls_commands = rt.get_class("MPRemoteCommandCenter");
     if (!rt.cls_dict || !rt.cls_number || !rt.cls_string) return 0;
+    if (!rt.cls_data || !rt.cls_image || !rt.cls_artwork) return 0;
     if (!cls_center || !cls_commands) return 0;
     rt.center = send0(cls_center, "defaultCenter");
     rt.commands = send0(cls_commands, "sharedCommandCenter");
     return rt.center != NULL && rt.commands != NULL;
+}
+
+static int load_gfx(void) {
+    rt.cg_lib = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_LOCAL);
+    if (!rt.cg_lib) return 0;
+    static const SymSpec syms[] = {
+        { "CGColorSpaceCreateWithName", offsetof(Runtime, cg_space_name), sizeof(rt.cg_space_name) },
+        { "CGDataProviderCreateWithCFData", offsetof(Runtime, cg_provider_data), sizeof(rt.cg_provider_data) },
+        { "CGImageCreate", offsetof(Runtime, cg_image_create), sizeof(rt.cg_image_create) },
+        { "CGImageRelease", offsetof(Runtime, cg_image_release), sizeof(rt.cg_image_release) },
+        { "CGColorSpaceRelease", offsetof(Runtime, cg_space_release), sizeof(rt.cg_space_release) },
+        { "CGDataProviderRelease", offsetof(Runtime, cg_provider_release), sizeof(rt.cg_provider_release) },
+    };
+    for (size_t i = 0; i < sizeof(syms) / sizeof(syms[0]); i++) {
+        if (!take_sym(rt.cg_lib, syms[i].name, (char *)&rt + syms[i].off, syms[i].size)) return 0;
+    }
+    rt.k_srgb = read_const_lib(rt.cg_lib, "kCGColorSpaceSRGB");
+    return rt.k_srgb != NULL;
 }
 
 static int push_order(uint32_t kind, uint32_t needs, uint64_t pos_ms) {
@@ -398,6 +438,7 @@ static void init_runtime(void) {
     if (!load_core()) return;
     if (!load_constants()) return;
     if (!load_centers()) return;
+    if (!load_gfx()) return;
     wire_commands();
     rt.ready = 1;
 }
@@ -470,6 +511,10 @@ static void put_int(VoidPtr dict, VoidPtr key, long long value) {
     if (dict && key && val) send2v(dict, "setObject:forKey:", val, key);
 }
 
+static void put_obj(VoidPtr dict, VoidPtr key, VoidPtr value) {
+    if (dict && key && value) send2v(dict, "setObject:forKey:", value, key);
+}
+
 static VoidPtr build_info(const uint8_t *title, size_t title_len, const uint8_t *artist, size_t artist_len,
                           const uint8_t *album, size_t album_len, const BymNowFacts *facts) {
     VoidPtr dict = send0(rt.cls_dict, "dictionary");
@@ -482,6 +527,7 @@ static VoidPtr build_info(const uint8_t *title, size_t title_len, const uint8_t 
     put_num(dict, rt.k_elapsed, (double)facts->pos_ms / 1000.0);
     put_num(dict, rt.k_rate, facts->state == BYM_NOW_PLAYING ? 1.0 : 0.0);
     put_num(dict, rt.k_default_rate, 1.0);
+    put_obj(dict, rt.k_artwork, rt.artwork);
     return dict;
 }
 
@@ -497,10 +543,42 @@ void bym_now_show(const uint8_t *title, size_t title_len, const uint8_t *artist,
     rt.pool_pop(pool);
 }
 
+static VoidPtr make_art(const uint8_t *rgba, uint32_t side) {
+    unsigned long byte_len = (unsigned long)side * side * 4u;
+    VoidPtr data = ((VoidPtr (*)(VoidPtr, VoidPtr, const void *, unsigned long))rt.msg_send)(
+        rt.cls_data, rt.sel("dataWithBytes:length:"), rgba, byte_len);
+    if (!data) return NULL;
+    VoidPtr provider = rt.cg_provider_data(data);
+    VoidPtr space = rt.cg_space_name(rt.k_srgb);
+    if (!provider || !space) return NULL;
+    VoidPtr picture = rt.cg_image_create(side, side, 8, 32, (unsigned long)side * 4u, space, 3u, provider, NULL, true, 0);
+    rt.cg_provider_release(provider);
+    rt.cg_space_release(space);
+    if (!picture) return NULL;
+    VoidPtr img = ((VoidPtr (*)(VoidPtr, VoidPtr, VoidPtr, Size2))rt.msg_send)(
+        send0(rt.cls_image, "alloc"), rt.sel("initWithCGImage:size:"), picture, (Size2){ (double)side, (double)side });
+    rt.cg_image_release(picture);
+    if (!img) return NULL;
+    rt.art_image = img;
+    typedef VoidPtr (^ArtHandler)(Size2);
+    ArtHandler hand = ^VoidPtr(Size2 size) {
+        (void)size;
+        return rt.art_image;
+    };
+    return ((VoidPtr (*)(VoidPtr, VoidPtr, Size2, VoidPtr))rt.msg_send)(
+        send0(rt.cls_artwork, "alloc"), rt.sel("initWithBoundsSize:requestHandler:"), (Size2){ (double)side, (double)side }, (VoidPtr)hand);
+}
+
 void bym_now_art(const uint8_t *rgba, size_t len, uint32_t side) {
-    (void)rgba;
-    (void)len;
-    (void)side;
+    if (!rt.ready) return;
+    if (!rgba || side == 0 || len != (size_t)side * side * 4u) {
+        rt.artwork = NULL;
+        rt.art_image = NULL;
+        return;
+    }
+    VoidPtr pool = rt.pool_push();
+    rt.artwork = make_art(rgba, side);
+    rt.pool_pop(pool);
 }
 
 int32_t bym_now_take(BymNowOrder *out) {

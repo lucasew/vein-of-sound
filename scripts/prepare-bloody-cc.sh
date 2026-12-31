@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/vein-of-sound"
 prefix="${BLOODY_CC_PREFIX:-$cache/bloody-cc}"
-commit="${BLOODY_APPS_COMMIT:-50199c23ca40a875d042e9536c36f1e20e489b92}"
+commit="${BLOODY_APPS_COMMIT:-9db7e2590ac828917e6f1b1ef492a084b26b8321}"
 
 blood_bin="${BLOOD:-}"
 if [[ -z "$blood_bin" ]]; then
@@ -147,9 +147,6 @@ EOF
 chmod +x "$prefix/bin/blood-cc"
 
 src="$cache/bloody-apps-src-$commit"
-if [[ -f "$src/package.blood" ]] && grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
-  rm -rf "$src"
-fi
 if [[ ! -f "$src/package.blood" ]]; then
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloody-apps.XXXXXX")"
   tarball="$tmp/src.tar.gz"
