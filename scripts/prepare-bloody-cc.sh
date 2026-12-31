@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/vein-of-sound"
 prefix="${BLOODY_CC_PREFIX:-$cache/bloody-cc}"
-commit="${BLOODY_APPS_COMMIT:-9db7e2590ac828917e6f1b1ef492a084b26b8321}"
+commit="${BLOODY_APPS_COMMIT:-0c7587313da0247e308d63c49619bae193ba7d16}"
 
 blood_bin="${BLOOD:-}"
 if [[ -z "$blood_bin" ]]; then

@@ -24,7 +24,7 @@ cp -a "$root/packages" "$root/assets" "$root/fixtures" "$root/package.lock" "$ro
 if [[ -d "$root/packages/audio/macdeps" ]]; then :; fi
 cat >"$app/workspace.blood" <<'WORKSPACE'
 Workspace {
-    members: [".", "packages/innertube", "packages/audio", "packages/core", "packages/lanes", "packages/app", "packages/gui", "packages/helpers"]
+    members: [".", "packages/innertube", "packages/audio", "packages/assets", "packages/core", "packages/lanes", "packages/app", "packages/gui", "packages/helpers"]
     toolchain: "0.0.28"
     grants: [
         Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
@@ -41,6 +41,7 @@ Package {
         Dep { name: "vein", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "gui", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "helpers", allow_ffi: true }
+        Dep { name: "assets", allow_ffi: true }
         Dep { name: "core", allow_ffi: true }
         Dep { name: "lanes", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
         Dep { name: "innertube", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
@@ -77,6 +78,7 @@ pub fn main() -> u8 {
         gui.Glass,
         gui.NowCenter,
         helpers.MacHelpers,
+        assets.Store,
     } {
         provide { http.HostLookup.CachedWithKey(dns_key, 300_000_000_000u64) } {
             provide { http.Client.Live } {

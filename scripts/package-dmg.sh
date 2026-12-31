@@ -54,10 +54,7 @@ fi
 
 resources="$root/build/resources"
 rm -rf "$resources"
-mkdir -p "$resources"
-cp -a assets/fonts "$resources/fonts"
-cp -a assets/solver "$resources/solver"
-cp -a assets/licenses "$resources/licenses"
+mkdir -p "$resources/licenses"
 if [[ -f "$root/out/ffmpeg-macos/FFmpeg-LGPL.txt" ]]; then
   cp "$root/out/ffmpeg-macos/FFmpeg-LGPL.txt" "$resources/licenses/FFmpeg-LGPL.txt"
 fi

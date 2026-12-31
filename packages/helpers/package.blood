@@ -14,4 +14,7 @@ Package {
             frameworks: ["Cocoa", "WebKit", "Security", "Foundation", "JavaScriptCore"]
         }
     }
+    deps: [
+        Dep { name: "assets", allow_ffi: true }
+    ]
 }

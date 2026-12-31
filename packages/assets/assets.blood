@@ -1,0 +1,22 @@
+namespace assets
+
+pub shareable extern service Store {
+    fn write(root: [u8]) -> i32 = "bym_assets_write"
+}
+
+pub fn cache_root() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    if home.is_empty() { return "/tmp/vein-of-sound-assets" }
+    if std.os.target() == .MacOs { return "$home/Library/Caches/vein-of-sound/assets" }
+    let xdg = std.sys.Env.var("XDG_CACHE_HOME") ?? ""
+    if !xdg.is_empty() { return "$xdg/vein-of-sound/assets" }
+    "$home/.cache/vein-of-sound/assets"
+}
+
+pub fn ensure() -> str needs { std.sys.Env, std.sys.Fs, Store } {
+    let root = cache_root()
+    let _ = std.sys.Fs.make_dir_all(root) ?? {}
+    let bytes = std.bytes.of_str(root)
+    let _ = Store.write(bytes.view_of())
+    root
+}

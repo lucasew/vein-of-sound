@@ -10,13 +10,9 @@ priv fn self_path() -> str needs { std.sys.Process } {
     if exe.is_empty() { "vein" } else { exe }
 }
 
-priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, assets.Store } {
     if std.sys.Env.var("VEIN_OF_SOUND_FONTS") is .Some(dir) { return dir }
-    let home = exe_dir()
-    for dir in ["$home/../Resources/fonts", "assets/fonts"] {
-        if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
-    }
-    "$home/../assets/fonts"
+    "${assets.ensure()}/fonts"
 }
 
 priv fn config_dir() -> str needs { std.sys.Env } {
@@ -34,7 +30,7 @@ priv fn cache_dir() -> str needs { std.sys.Env } {
 priv const DNS_TTL_NS: u64 = 300_000_000_000
 priv const MAX_DECOMPRESS_BYTES: u64 = 8 * 1024 * 1024
 
-priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks } {
+priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks, assets.Store } {
     let dir = config_dir()
     let s = State { core: core.State.load_dir(dir) }
     s.core.drawer = .Hidden
@@ -56,12 +52,12 @@ priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, s
     })
 }
 
-priv fn run_demo(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks } {
+priv fn run_demo(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks, assets.Store } {
     let dir = if args.len() > 1 { args[1].clone() } else { "fixtures" }
     run_window(demo_state(dir), Launch { fixtures: dir, fonts: font_dir() })
 }
 
-priv fn shoot_all(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn shoot_all(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, assets.Store } {
     let out = if args.len() > 1 { args[1].clone() } else { "out/shots" }
     let names: Vec<str> = if args.len() > 2 { args.slice(2, args.len()) } else { ["home", "search", "lyrics", "palette"] }
     run_shots(out, names, "fixtures", font_dir())
@@ -72,7 +68,7 @@ priv fn usage() -> u8 needs { std.sys.Stdio } {
     1
 }
 
-pub fn dispatch(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks } {
+pub fn dispatch(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks, assets.Store } {
     if args.is_empty() { return run_live() }
     match args[0] {
         "--demo" => run_demo(args)

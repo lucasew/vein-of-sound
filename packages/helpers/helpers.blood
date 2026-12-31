@@ -14,12 +14,8 @@ priv fn exe_dir() -> str needs { std.sys.Process } {
     std.path.parent(exe) ?? "."
 }
 
-priv fn solver_dir() -> str needs { std.sys.Process, std.sys.Fs } {
-    let home = exe_dir()
-    for dir in ["$home/../assets/solver", "$home/../Resources/solver", "assets/solver"] {
-        if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
-    }
-    "$home/../assets/solver"
+priv fn solver_dir() -> str needs { std.sys.Env, std.sys.Fs, assets.Store } {
+    "${assets.ensure()}/solver"
 }
 
 priv fn version_file() -> str needs { std.sys.Process, std.sys.Env } {
@@ -96,7 +92,7 @@ pub fn dispatch_update(args: Vec<str>) -> u8 needs {
 }
 
 pub fn dispatch_unlock(args: Vec<str>) -> u8 needs {
-    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio, std.mem.Arena, MacHelpers
+    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio, std.mem.Arena, MacHelpers, assets.Store
 } {
     if is_mac() {
         if args.len() == 3 && args[0] == "prepare" {

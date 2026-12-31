@@ -140,7 +140,7 @@ pub fn dispatch_top(args: Vec<str>) -> u8 needs {
     std.sys.Host, std.sys.ProcSys, std.os.Libc, std.os.ExitCleanup,
     std.tasks.Tasks, std.sys.Stdio, std.mem.Arena, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys,
     ui.WindowHost, gui.Glass, gui.NowCenter, http.Client, audio.Native,
-    innertube.JscUnlock, innertube.SixLine, helpers.MacHelpers
+    innertube.JscUnlock, innertube.SixLine, helpers.MacHelpers, assets.Store
 } {
     if args.is_empty() { return gui.dispatch([]) }
     match args[0] {
@@ -177,6 +177,7 @@ pub fn main() -> u8 {
         gui.Glass,
         gui.NowCenter,
         helpers.MacHelpers,
+        assets.Store,
     } {
         provide { http.HostLookup.CachedWithKey(dns_key, 300_000_000_000u64) } {
             provide { http.Client.Live } {

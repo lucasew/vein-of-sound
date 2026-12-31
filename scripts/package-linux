@@ -20,7 +20,7 @@ HELPERS="python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-javascr
 scripts/ffmpeg
 
 rm -rf "$STAGE"
-mkdir -p "$APP"/{bin,lib,assets} "$STAGE"/{DEBIAN,usr/bin}
+mkdir -p "$APP"/{bin,lib} "$STAGE"/{DEBIAN,usr/bin}
 
 blood build vein.main --opt 3 -o "$APP/bin/vein"
 echo "$VERSION" >"$APP/version"
@@ -28,7 +28,6 @@ cp /usr/local/lib/libwgpu_native.so "$APP/lib/"
 patchelf --set-rpath '$ORIGIN/../lib' "$APP/bin/vein"
 find "$APP/lib" -type f -exec patchelf --set-rpath '$ORIGIN' {} +
 
-cp -R assets/{fonts,solver,licenses} "$APP/assets/"
 ln -s ../lib/vein-of-sound/bin/vein "$STAGE/usr/bin/vein"
 ln -s ../lib/vein-of-sound/bin/vein "$STAGE/usr/bin/vein-of-sound"
 install -Dm 644 linux/vein-of-sound.desktop -t "$SHARE/applications"

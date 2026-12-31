@@ -16,6 +16,9 @@ static NSString *solver_part(NSString *name) {
         NSString *text = read_text([[home stringByAppendingPathComponent:base] stringByAppendingPathComponent:name]);
         if (text) return text;
     }
+    NSString *cached = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/vein-of-sound/assets/solver"];
+    NSString *cached_text = read_text([cached stringByAppendingPathComponent:name]);
+    if (cached_text) return cached_text;
     NSString *cwd = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:@"assets/solver"];
     return read_text([cwd stringByAppendingPathComponent:name]);
 }
