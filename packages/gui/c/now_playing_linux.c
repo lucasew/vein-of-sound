@@ -1,5 +1,5 @@
 #include "now_playing.h"
-#include <dbus/dbus.h>
+#include "dbus_min.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
