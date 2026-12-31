@@ -11,7 +11,7 @@ Package {
         linux: Link {
             c_sources: ["c/sink_linux.c"]
             include_dirs: ["c", "lindeps/include"]
-            libs: ["avformat", "avcodec", "swresample", "avutil", "gnutls", "pulse-simple", "pulse", "m"]
+            libs: ["avformat", "avcodec", "swresample", "avutil", "mbedtls", "m"]
             ld_flags: ["-pthread", "-Llindeps/lib"]
         }
         macos: Link {

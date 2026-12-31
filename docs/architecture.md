@@ -18,13 +18,13 @@ The bottom of the sidebar is the account section. As a guest it says **Guest** a
 
 `vein update` handles self-updates. On macOS, `vein update check` reads the latest published GitHub release, `vein update fetch` downloads `Vein-of-Sound.dmg` to `~/Library/Caches/vein-of-sound/update`, and `vein update install` swaps the app and opens it again. A download is used only if its SHA-256 matches the one GitHub lists, its signature is intact and comes from the same signer as the running app, and its version is newer. If the app sits in a folder it cannot change, the button opens the release page instead. The sidebar shows each step (`packages/gui/updates.blood`, `packages/gui/draw/update.blood`).
 
-On Linux, `vein update` only tells. `vein update check` compares the latest release with the `version` file that `scripts/package-linux` puts in the package, and reports it only if it has a `.deb` for this processor. The button then opens the release page.
+On Linux, `vein update` only tells. `vein update check` compares the latest release with the `version` file that the package contains, and reports it only if it has a `.deb` for this processor. The button then opens the release page.
 
 A development build outside the packaged app shows no update button.
 
 ## When YouTube changes something
 
-The scheduled `playback` job in `.github/workflows/autorelease.yml` runs `scripts/live-check` once a day: it loads the home page, searches, plays about three seconds of a song as a guest (trying up to five songs), and unlocks a sample Premium address with YouTube's current player script. It ends with `0` when all is well, `1` when something broke, and `3` when YouTube refused every song or could not be reached, which leaves playback unchecked that day and shows as a warning on the run. YouTube often refuses GitHub's machines, so run `scripts/live-check` from a home connection too, above all before a release. The request details live in `packages/innertube/client.blood` and the readers in `packages/innertube/parse.blood`. Readers skip malformed items and keep valid ones. When a reader detects an incompatible response, it reports `Changed` with the affected feature. Recognized empty responses stay empty.
+Before a release, run `scripts/live-check`: it loads the home page, searches, plays about three seconds of a song as a guest (trying up to five songs), and unlocks a sample Premium address with YouTube's current player script. It ends with `0` when all is well, `1` when something broke, and `3` when YouTube refused every song or could not be reached, which leaves playback unchecked. Run it from a home connection, where YouTube is less likely to refuse the request. The request details live in `packages/innertube/client.blood` and the readers in `packages/innertube/parse.blood`. Readers skip malformed items and keep valid ones. When a reader detects an incompatible response, it reports `Changed` with the affected feature. Recognized empty responses stay empty.
 
 YouTube sometimes asks a whole network to prove that it is not a bot. The app then says so and does not repeat the request on its own.
 

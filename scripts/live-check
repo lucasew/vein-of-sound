@@ -5,5 +5,5 @@ cd "$(dirname "$0")/.."
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-blood build vein.main -o "$dir/vein" >"$dir/build.log" 2>&1 || { cat "$dir/build.log" >&2; exit 1; }
+bash scripts/build-bin "$dir/vein" >"$dir/build.log" 2>&1 || { cat "$dir/build.log" >&2; exit 1; }
 "$dir/vein" --live-check "$dir/vein"

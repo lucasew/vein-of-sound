@@ -2,7 +2,7 @@
 
 #include "sink.h"
 
-#include <pulse/pulseaudio.h>
+#include "pulse_min.h"
 #include <stdio.h>
 #include <stdlib.h>
 

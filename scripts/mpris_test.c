@@ -1,6 +1,6 @@
 #include "now_playing.h"
 #include <assert.h>
-#include <dbus/dbus.h>
+#include "dbus_min.h"
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>

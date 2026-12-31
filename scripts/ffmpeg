@@ -4,54 +4,129 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-case "$(uname -s)" in
-  Darwin)
-    system=(--enable-shared --disable-static --enable-securetransport --extra-cflags=-mmacosx-version-min=15.0 --extra-ldflags=-mmacosx-version-min=15.0)
-    ;;
-  Linux)
-    system=(--enable-static --disable-shared --enable-pic --enable-gnutls)
-    ;;
-  *) echo "ffmpeg: run this on a Mac or on Linux" >&2; exit 1 ;;
+arch="${1:-}"
+case "$(uname -m)" in
+  x86_64 | amd64) host_arch=amd64 ;;
+  aarch64 | arm64) host_arch=arm64 ;;
+  *) host_arch="" ;;
+esac
+if [[ -z "$arch" ]]; then
+  arch="$host_arch"
+fi
+case "$arch" in
+  amd64) triple=x86_64-linux-gnu; ffarch=x86_64 ;;
+  arm64) triple=aarch64-linux-gnu; ffarch=aarch64 ;;
+  *) echo "ffmpeg: unsupported arch: $arch" >&2; exit 2 ;;
 esac
 
-VERSION=9.1
-SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
-PREFIX="$PWD/out/ffmpeg"
+ZIG="${ZIG_REAL:-$(command -v zig || true)}"
+MAKE="${MAKE:-$(command -v make || command -v gmake || true)}"
+if [[ -z "$ZIG" || ! -x "$ZIG" ]]; then
+  echo "ffmpeg: zig not found; run with mise" >&2
+  exit 1
+fi
+if [[ -z "$MAKE" || ! -x "$MAKE" ]]; then
+  echo "ffmpeg: make not found; run with mise" >&2
+  exit 1
+fi
+ZIG="$(cd "$(dirname "$ZIG")" && pwd)/$(basename "$ZIG")"
+
+FFMPEG_VERSION=9.1
+FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+MBEDTLS_VERSION=3.6.4
+MBEDTLS_SHA256=ec35b18a6c593cf98c3e30db8b98ff93e8940a8c4e690e66b41dfc011d678110
+PREFIX="$root/out/ffmpeg-linux-$arch"
 STAMP="$PREFIX/.built-$(shasum -a 256 "$0" | cut -c1-16)"
 
-if [ -f "$STAMP" ]; then
-  if [ "$(uname -s)" != Linux ] || [ -d packages/audio/lindeps/include ]; then
-    exit 0
+stage_host() {
+  if [[ "$arch" == "$host_arch" ]]; then
+    rm -rf "$root/packages/audio/lindeps"
+    mkdir -p "$root/packages/audio/lindeps/lib"
+    cp -aL "$PREFIX/include" "$root/packages/audio/lindeps/include"
+    cp -L "$PREFIX"/lib/*.a "$root/packages/audio/lindeps/lib/"
   fi
+}
+
+if [[ -f "$STAMP" ]]; then
+  stage_host
+  exit 0
 fi
+
+mkdir -p "$root/out/src"
+ff_tar="$root/out/src/ffmpeg-$FFMPEG_VERSION.tar.xz"
+mb_tar="$root/out/src/mbedtls-$MBEDTLS_VERSION.tar.bz2"
+if [[ ! -f "$ff_tar" ]]; then
+  curl -fsSL --retry 5 --retry-all-errors -o "$ff_tar.tmp" "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+  mv "$ff_tar.tmp" "$ff_tar"
+fi
+if [[ ! -f "$mb_tar" ]]; then
+  curl -fsSL --retry 5 --retry-all-errors -o "$mb_tar.tmp" "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2"
+  mv "$mb_tar.tmp" "$mb_tar"
+fi
+echo "$FFMPEG_SHA256  $ff_tar" | shasum -a 256 -c - >/dev/null
+echo "$MBEDTLS_SHA256  $mb_tar" | shasum -a 256 -c - >/dev/null
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-curl -fsSL --retry 5 --retry-all-errors -o "$work/ffmpeg.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"
-echo "$SHA256  $work/ffmpeg.tar.xz" | shasum -a 256 -c - >/dev/null
-tar -xf "$work/ffmpeg.tar.xz" -C "$work"
-cd "$work/ffmpeg-$VERSION"
+tar -xf "$ff_tar" -C "$work"
+tar -xjf "$mb_tar" -C "$work"
+mbed="$work/mbedtls-$MBEDTLS_VERSION"
+mb_prefix="$work/mbed"
+mkdir -p "$mb_prefix/lib" "$mb_prefix/include" "$work/obj"
+cp -a "$mbed/include/mbedtls" "$mbed/include/psa" "$mb_prefix/include/"
+cp "$mbed/LICENSE" "$root/out/src/mbedtls-LICENSE.txt"
+jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 
-rm -rf "$PREFIX"
-./configure --prefix="$PREFIX" --cc=clang \
+export ZIG triple mbed work
+find "$mbed/library" -maxdepth 1 -name '*.c' -print0 |
+  xargs -0 -P "$jobs" -I{} bash -c '
+    f="$1"
+    b="$(basename "$f" .c)"
+    "$ZIG" cc -target "$triple" -O2 -fPIC -I"$mbed/include" -I"$mbed/library" \
+      -DMBEDTLS_CONFIG_FILE=\"mbedtls/mbedtls_config.h\" -c "$f" -o "$work/obj/$b.o"
+  ' _ {}
+"$ZIG" ar rcs "$mb_prefix/lib/libmbedtls.a" "$work"/obj/*.o
+rm -f "$mb_prefix/lib/libmbedx509.a" "$mb_prefix/lib/libmbedcrypto.a"
+"$ZIG" ar rcs "$mb_prefix/lib/libmbedx509.a"
+"$ZIG" ar rcs "$mb_prefix/lib/libmbedcrypto.a"
+
+cat >"$work/cc-target" <<SH
+#!/usr/bin/env bash
+exec "$ZIG" cc -target "$triple" "\$@"
+SH
+cat >"$work/cc-host" <<SH
+#!/usr/bin/env bash
+exec "$ZIG" cc "\$@"
+SH
+cat >"$work/ar" <<SH
+#!/usr/bin/env bash
+exec "$ZIG" ar "\$@"
+SH
+cat >"$work/ranlib" <<SH
+#!/usr/bin/env bash
+exec "$ZIG" ranlib "\$@"
+SH
+chmod +x "$work/cc-target" "$work/cc-host" "$work/ar" "$work/ranlib"
+
+cd "$work/ffmpeg-$FFMPEG_VERSION"
+./configure --prefix="$PREFIX" \
+  --cc="$work/cc-target" --cxx="$work/cc-target" --host-cc="$work/cc-host" \
+  --ar="$work/ar" --ranlib="$work/ranlib" --nm=true --pkg-config=false \
+  --arch="$ffarch" --target-os=linux --enable-cross-compile --disable-asm \
+  --enable-static --disable-shared --enable-pic \
   --disable-autodetect --disable-everything --disable-programs --disable-doc --disable-debug \
   --disable-avdevice --disable-avfilter --disable-swscale \
   --enable-protocol=file,http,https,tcp,tls \
   --enable-demuxer=mov,matroska,ogg,aac,mp3,wav,flac \
   --enable-decoder=aac,opus,vorbis,mp3,flac,pcm_s16le \
   --enable-parser=aac,opus,vorbis,mpegaudio,flac \
-  "${system[@]}" >"$work/log"
-make -j"$(getconf _NPROCESSORS_ONLN)" install >>"$work/log" 2>&1 || { tail -40 "$work/log" >&2; exit 1; }
+  --enable-mbedtls --enable-version3 \
+  --extra-cflags="-I$mb_prefix/include" --extra-ldflags="-L$mb_prefix/lib" >"$work/log"
+sed -i 's/^#define HAVE_SYSCTL 1$/#define HAVE_SYSCTL 0/' config.h
+rm -rf "$PREFIX"
+"$MAKE" -j"$jobs" install STRIP=true >>"$work/log" 2>&1 || { tail -40 "$work/log" >&2; exit 1; }
 cp COPYING.LGPLv2.1 "$PREFIX/FFmpeg-LGPL.txt"
-cp "$work/ffmpeg.tar.xz" "$PREFIX/ffmpeg-$VERSION.tar.xz"
-if [ "$(uname -s)" = Linux ]; then
-  cd "$root"
-  rm -rf packages/audio/lindeps
-  mkdir -p packages/audio/lindeps/lib
-  cp -aL "$PREFIX/include" packages/audio/lindeps/include
-  for f in "$PREFIX"/lib/*.a; do
-    cp -L "$f" packages/audio/lindeps/lib/
-  done
-fi
+cp -a "$mb_prefix/lib/libmbedtls.a" "$mb_prefix/lib/libmbedx509.a" "$mb_prefix/lib/libmbedcrypto.a" "$PREFIX/lib/"
 touch "$STAMP"
-echo "out/ffmpeg (FFmpeg $VERSION, audio only, LGPL)"
+stage_host
+echo "out/ffmpeg-linux-$arch (FFmpeg $FFMPEG_VERSION + mbedTLS $MBEDTLS_VERSION, audio only, LGPL)"

@@ -275,6 +275,9 @@ static AVDictionary *build_open_opts(const char *url, const char *ua) {
         av_dict_set(&opts, "reconnect_delay_max", "2", 0);
         av_dict_set(&opts, "rw_timeout", BYM_SILENCE_US, 0);
         if (ua && ua[0]) av_dict_set(&opts, "user_agent", ua, 0);
+#ifdef __linux__
+        av_dict_set(&opts, "ca_file", "/etc/ssl/certs/ca-certificates.crt", 0);
+#endif
     }
     return opts;
 }

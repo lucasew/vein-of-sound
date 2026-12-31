@@ -17,15 +17,46 @@ if [[ -z "$version" ]]; then
   version="$(git -C "$root" describe --tags --exact-match 2>/dev/null || git -C "$root" describe --tags --always 2>/dev/null || echo 0.1.0)"
 fi
 
-app="$root/build/mac-src/app"
+app="$root/build/cross-src/app"
 rm -rf "$app"
 mkdir -p "$app"
 cp -a "$root/packages" "$root/assets" "$root/fixtures" "$root/package.lock" "$root/workspace.blood" "$app/"
-if [[ -d "$root/packages/audio/macdeps" ]]; then :; fi
+rm -rf "$app/packages/audio/macdeps" "$app/packages/audio/lindeps" "$app/packages/gui/linux-stubs" "$app/packages/audio/linux-stubs"
+mkdir -p "$app/packaging"
+cp "$root/packaging/icon.png" "$app/packaging/icon.png"
+
+case "$target" in
+  linux-*)
+    arch="${target#linux-}"
+    arch="${arch%%-*}"
+    ffmpeg="$root/out/ffmpeg-linux-$arch"
+    if [[ ! -d "$ffmpeg/include" || ! -d "$ffmpeg/lib" ]]; then
+      echo "build-target: missing $ffmpeg; run scripts/ffmpeg $arch first" >&2
+      exit 1
+    fi
+    mkdir -p "$app/packages/audio/lindeps"
+    cp -aL "$ffmpeg/include" "$app/packages/audio/lindeps/include"
+    mkdir -p "$app/packages/audio/lindeps/lib"
+    cp -L "$ffmpeg"/lib/*.a "$app/packages/audio/lindeps/lib/"
+    if [[ "$arch" == amd64 ]]; then
+      export BLOOD_CPU="${BLOOD_CPU:-x86-64-v2}"
+    fi
+    ;;
+  darwin-*)
+    if [[ ! -d "$root/out/ffmpeg-macos/include" || ! -d "$root/out/ffmpeg-macos/lib" ]]; then
+      echo "build-target: missing out/ffmpeg-macos; run scripts/ffmpeg-macos first" >&2
+      exit 1
+    fi
+    mkdir -p "$app/packages/audio/macdeps"
+    cp -aL "$root/out/ffmpeg-macos/include" "$app/packages/audio/macdeps/include"
+    mkdir -p "$app/packages/audio/macdeps/lib"
+    cp -L "$root/out/ffmpeg-macos"/lib/*.a "$app/packages/audio/macdeps/lib/"
+    ;;
+esac
+
 cat >"$app/workspace.blood" <<'WORKSPACE'
 Workspace {
     members: [".", "packages/innertube", "packages/audio", "packages/assets", "packages/core", "packages/lanes", "packages/app", "packages/gui", "packages/helpers"]
-    toolchain: "0.0.28"
     grants: [
         Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
     ]
@@ -33,9 +64,9 @@ Workspace {
 WORKSPACE
 cat >"$app/package.blood" <<'PACKAGE'
 Package {
-    name: "vein_mac"
+    name: "vein_cross"
     version: "0.1.0"
-    entry: "vein_mac.main"
+    entry: "vein_cross.main"
     ffi: Ffi { symbols: ["*", "@indirect"] }
     deps: [
         Dep { name: "vein", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
@@ -55,7 +86,7 @@ Package {
 }
 PACKAGE
 cat >"$app/main.blood" <<'MAIN'
-namespace vein_mac
+namespace vein_cross
 
 pub fn main() -> u8 {
     let dns_key = std.crypto.SipKey.from_bytes([0x62u8, 0x6c, 0x6f, 0x6f, 0x64, 0x79, 0x6d, 0x31, 0x32, 0x30, 0x32, 0x36, 0x66, 0x61, 0x73, 0x74])
@@ -101,12 +132,11 @@ cat >"$app/eletrocromo.json" <<'JSON'
   "icon": "packaging/icon.png"
 }
 JSON
-mkdir -p "$app/packaging"
-cp "$root/packaging/icon.png" "$app/packaging/icon.png"
-mkdir -p "$app/macstubs/frameworks"
-for fw in AppKit Cocoa Metal QuartzCore CoreText CoreGraphics ImageIO UniformTypeIdentifiers Carbon CoreVideo IOSurface MediaPlayer AudioToolbox CoreAudio Foundation JavaScriptCore WebKit Security; do
-  mkdir -p "$app/macstubs/frameworks/$fw.framework"
-  cat >"$app/macstubs/frameworks/$fw.framework/$fw.tbd" <<TBD
+if [[ "$target" == darwin-* ]]; then
+  mkdir -p "$app/macstubs/frameworks"
+  for fw in AppKit Cocoa Metal QuartzCore CoreText CoreGraphics ImageIO UniformTypeIdentifiers Carbon CoreVideo IOSurface MediaPlayer AudioToolbox CoreAudio Foundation JavaScriptCore WebKit Security; do
+    mkdir -p "$app/macstubs/frameworks/$fw.framework"
+    cat >"$app/macstubs/frameworks/$fw.framework/$fw.tbd" <<TBD
 --- !tapi-tbd
 tbd-version: 4
 targets: [ x86_64-macos, arm64-macos ]
@@ -116,7 +146,8 @@ exports:
     symbols: []
 ...
 TBD
-done
+  done
+fi
 
 mkdir -p "$(dirname "$out")"
 PATH="$(dirname "$blood_bin"):$PATH" ZIG="$prefix/bin/zig" BLOOD="$blood_bin" \

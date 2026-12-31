@@ -7,7 +7,6 @@ Package {
             c_sources: ["c/glass_linux.c", "c/title_bar_linux.c", "c/now_playing_linux.c"]
             include_dirs: ["c"]
             c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra"]
-            libs: ["wayland-client", "xcb", "dbus-1"]
             ld_flags: ["-pthread"]
         }
         macos: Link {

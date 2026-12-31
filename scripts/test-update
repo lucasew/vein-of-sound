@@ -12,7 +12,7 @@ flags=(-O2 -Wall -Wextra -Werror -Wno-unused-parameter -mmacosx-version-min=15.0
 identity="${CODESIGN_IDENTITY:--}"
 sign=(env "HOME=$owner" codesign --force --sign "$identity")
 if [ "$identity" = - ]; then checks=(-fsanitize=address,undefined); else checks=(); sign+=(--options runtime); fi
-clang "${flags[@]}" -g -fobjc-arc ${checks[@]+"${checks[@]}"} "-DVEIN_FEED=\"file://$dir/site/latest.json\"" \
+scripts/cc "${flags[@]}" -g -fobjc-arc ${checks[@]+"${checks[@]}"} "-DVEIN_FEED=\"file://$dir/site/latest.json\"" \
   -framework Foundation -framework Security \
   packages/helpers/c/update_macos.m scripts/helper_update_main.c -o "$dir/vein-update"
 
@@ -22,7 +22,7 @@ make_app() {
   local app="$1/Vein of Sound.app" version="$2" name="$3"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS"
-  clang "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/vein"
+  scripts/cc "${flags[@]}" "-DVERSION=\"$version\"" scripts/update_test.c -o "$app/Contents/MacOS/vein"
   cp "$dir/vein-update" "$app/Contents/MacOS/"
   cp macos/Info.plist "$app/Contents/Info.plist"
   plutil -remove CFBundleIconFile "$app/Contents/Info.plist" 2>/dev/null || true

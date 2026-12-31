@@ -409,7 +409,7 @@ def measure_unlock(app_dir, tmp):
     src.write_text(JSC_BENCH_C, encoding="utf-8")
     subprocess.run(
         [
-            "clang", "-O2", "-fobjc-arc", "-Ipackages/innertube/c",
+            "scripts/cc", "-O2", "-fobjc-arc", "-Ipackages/innertube/c",
             "packages/innertube/c/jsc_unlock_macos.m", str(src),
             "-framework", "Foundation", "-framework", "JavaScriptCore", "-o", str(exe),
         ],
@@ -437,7 +437,7 @@ def build_engine_bench(tmp):
     ).split()
     subprocess.run(
         [
-            "clang", "-std=c17", "-O2", "-pthread", "-Ipackages/audio/c",
+            "scripts/cc", "-std=c17", "-O2", "-pthread", "-Ipackages/audio/c",
             "packages/audio/c/engine.c", "packages/audio/c/chunk_io.c", str(src),
             *pkg, "-lm", "-o", str(exe),
         ],

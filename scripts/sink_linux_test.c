@@ -1,3 +1,4 @@
+#define BYM_PULSE_DIRECT 1
 #include "sink_linux.c"
 #undef NDEBUG
 #include <assert.h>

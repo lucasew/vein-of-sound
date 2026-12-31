@@ -4,6 +4,9 @@ zig = "0.16.0"
 go = "1.27.4"
 goreleaser = "2.20.6"
 svu = "3.3.0"
+"conda:make" = "4.4.1"
+"pypi:lizard" = "1.26.2"
+
 
 [tasks.install]
 description = "Fetch Blood dependencies and prepare the zig/bloody-apps toolchain"
@@ -11,6 +14,8 @@ run = """
 set -euo pipefail
 blood pkg fetch >/dev/null
 bash scripts/prepare-bloody-cc.sh >/dev/null
+bash scripts/ffmpeg >/dev/null
+go -C packaging/dmg mod download
 """
 
 [tasks.test]
@@ -35,8 +40,21 @@ go -C packaging/dmg vet ./...
 bash scripts/package-dmg.sh --smoke
 """
 
+[tasks."release:check"]
+description = "Validate .goreleaser.yaml"
+run = "goreleaser check"
+
+[tasks.quality]
+description = "Run the quality gate"
+run = "bash scripts/quality --all"
+
+[tasks.ci]
+description = "Check, test, package, and validate release config"
+depends = ["package:check", "release:check", "quality"]
+
 [tasks.release]
-description = "Tag the next version and push it to start Autorelease"
+description = "Tag with svu and publish with GoReleaser"
+depends = ["ci"]
 usage = '''
 arg "<version>" help="New version" {
   choices "next" "major" "minor" "patch"
@@ -45,8 +63,17 @@ arg "<version>" help="New version" {
 '''
 run = '''
 set -euo pipefail
-tag="$(svu ${usage_version})"
-git tag "$tag"
-git push origin "$tag"
-printf '%s\n' "$tag"
+TAG="$(svu ${usage_version})"
+echo "Releasing tag: $TAG (svu current=$(svu current 2>/dev/null || echo none))"
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  echo "Tag $TAG already exists" >&2
+  exit 1
+fi
+git tag "$TAG"
+rm -rf artifacts
+if ! VERSION="$TAG" goreleaser release --clean; then
+  git tag -d "$TAG"
+  exit 1
+fi
+git push origin "refs/tags/$TAG"
 '''

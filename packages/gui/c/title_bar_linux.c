@@ -1,8 +1,8 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wayland-client.h>
-#include <xcb/xcb.h>
+#include "wayland_min.h"
+#include "xcb_min.h"
 
 static void on_global(void *found, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
     (void)registry; (void)name; (void)version;

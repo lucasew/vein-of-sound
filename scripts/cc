@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cache="${BLOODY_CC_PREFIX:-${XDG_CACHE_HOME:-$HOME/.cache}/vein-of-sound/bloody-cc}"
+if [[ ! -x "$cache/bin/blood-cc" ]]; then
+  bash "$root/scripts/prepare-bloody-cc.sh" >/dev/null
+fi
+exec "$cache/bin/blood-cc" "$@"
