@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/vein-of-sound"
 prefix="${BLOODY_CC_PREFIX:-$cache/bloody-cc}"
-commit="${BLOODY_APPS_COMMIT:-0c7587313da0247e308d63c49619bae193ba7d16}"
+commit="${BLOODY_APPS_COMMIT:-bbeaaf2c9994f570a8cf338224faa25c7f1a556b}"
 
 blood_bin="${BLOOD:-}"
 if [[ -z "$blood_bin" ]]; then
@@ -146,8 +146,13 @@ exec "\$real" cc "\${args[@]}"
 EOF
 chmod +x "$prefix/bin/blood-cc"
 
-src="$cache/bloody-apps-src-$commit"
-if [[ ! -f "$src/package.blood" ]]; then
+src_override="${BLOODY_APPS_SRC:-}"
+if [[ -n "$src_override" ]]; then
+  src="$(cd "$src_override" && pwd)"
+else
+  src="$cache/bloody-apps-src-$commit"
+fi
+if [[ -z "$src_override" && ! -f "$src/package.blood" ]]; then
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloody-apps.XXXXXX")"
   tarball="$tmp/src.tar.gz"
   ok=0
@@ -171,7 +176,13 @@ if [[ ! -f "$src/package.blood" ]]; then
 fi
 
 cli="$prefix/bin/bloody-apps"
-cli_stamp="commit=$commit|blood=$blood_bin"
+if [[ -n "$src_override" ]]; then
+  src_rev="$(git -C "$src" rev-parse HEAD 2>/dev/null || true)"
+  src_hash="$(find "$src/src" "$src/package.blood" -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-16)"
+  cli_stamp="local=$src|rev=$src_rev|hash=$src_hash|blood=$blood_bin"
+else
+  cli_stamp="commit=$commit|blood=$blood_bin"
+fi
 if [[ ! -x "$cli" || "$(cat "$prefix/bloody-apps.stamp" 2>/dev/null || true)" != "$cli_stamp" ]]; then
   tmpcli="$prefix/bin/bloody-apps.tmp"
   rm -f "$tmpcli"
