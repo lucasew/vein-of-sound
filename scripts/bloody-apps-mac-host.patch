@@ -21,35 +21,117 @@
      pub events: [HostEvent; 8],
  }
  
-@@ -420,14 +420,10 @@
+@@ -135,6 +135,8 @@
+     @objc("distantPast") fn distant_past(cls: ObjcId) -> ObjcId;
+     @objc("stringWithUTF8String:") fn nsstring(cls: ObjcId, s: std.ffi.CStr) -> ObjcId;
+     @objc("setTitle:") fn set_title(win: ObjcId, title: ObjcId);
++    @objc("sRGBColorSpace") fn srgb_color_space(cls: ObjcId) -> ObjcId;
++    @objc("setColorSpace:") fn set_color_space(win: ObjcId, space: ObjcId);
+     @objc("setContentView:") fn set_content_view(win: ObjcId, view: ObjcId);
+     @objc("makeKeyAndOrderFront:") fn order_front(win: ObjcId, sender: ObjcId);
+     @objc("orderOut:") fn order_out(win: ObjcId, sender: ObjcId);
+@@ -213,6 +215,8 @@
+     pub cb_val: u64 = 0u64
+     pub cg_bitmap_image: u64 = 0u64
+     pub cg_color_space: u64 = 0u64
++    pub cg_color_space_name: u64 = 0u64
++    pub cg_space_srgb: u64 = 0u64
+     pub cg_bitmap_ctx_create: u64 = 0u64
+     pub cg_main_display_id: u64 = 0u64
+     pub cg_display_copy_space: u64 = 0u64
+@@ -255,6 +259,7 @@
+ pub extern service MacGfx {
+     @indirect fn bitmap_image(fp: u64, ctx: std.ffi.Ptr<()>) -> Option<std.ffi.Ptr<()>>;
+     @indirect fn color_space_create(fp: u64) -> Option<std.ffi.Ptr<()>>;
++    @indirect fn color_space_create_name(fp: u64, name: std.ffi.Ptr<()>) -> Option<std.ffi.Ptr<()>>;
+     @indirect fn main_display_id(fp: u64) -> u32;
+     @indirect fn display_copy_color_space(fp: u64, display: u32) -> Option<std.ffi.Ptr<()>>;
+     @indirect fn bitmap_ctx_create(fp: u64, data: Option<std.ffi.MutPtr<()>>, w: std.ffi.CSize, h: std.ffi.CSize, bpc: std.ffi.CSize, bpr: std.ffi.CSize, space: std.ffi.Ptr<()>, info: u32) -> Option<std.ffi.Ptr<()>>;
+@@ -365,6 +370,8 @@
+     rs.cb_val = dlsym_tok(lib_cf, std.ffi.cstr_static("kCFTypeDictionaryValueCallBacks"))
+     rs.cg_bitmap_image = dlsym_tok(lib_cg, std.ffi.cstr_static("CGBitmapContextCreateImage"))
+     rs.cg_color_space = dlsym_tok(lib_cg, std.ffi.cstr_static("CGColorSpaceCreateDeviceRGB"))
++    rs.cg_color_space_name = dlsym_tok(lib_cg, std.ffi.cstr_static("CGColorSpaceCreateWithName"))
++    rs.cg_space_srgb = dlsym_var_u64(lib_cg, std.ffi.cstr_static("kCGColorSpaceSRGB"))
+     rs.cg_bitmap_ctx_create = dlsym_tok(lib_cg, std.ffi.cstr_static("CGBitmapContextCreate"))
+     rs.cg_main_display_id = dlsym_tok(lib_cg, std.ffi.cstr_static("CGMainDisplayID"))
+     rs.cg_display_copy_space = dlsym_tok(lib_cg, std.ffi.cstr_static("CGDisplayCopyColorSpace"))
+@@ -420,32 +427,25 @@
      rs.keys_scratch = keys_scratch.raw()
      rs.vals_scratch = vals_scratch.raw()
      rs.bounds_scratch = bounds_scratch.raw()
 -    let display_space = if rs.cg_main_display_id != 0u64 && rs.cg_display_copy_space != 0u64 {
 -        let did = MacGfx.main_display_id(rs.cg_main_display_id)
 -        opt_p(MacGfx.display_copy_color_space(rs.cg_display_copy_space, did))
--    } else {
--        0u64
--    }
++    // sRGB matches the window color space and the opaque BGRA bitmap; this
++    // avoids CoreAnimation's per-frame color transform and alpha conversion.
++    let srgb = if rs.cg_color_space_name != 0u64 && rs.cg_space_srgb != 0u64 {
++        opt_p(MacGfx.color_space_create_name(rs.cg_color_space_name, pv(rs.cg_space_srgb)))
+     } else {
+         0u64
+     }
 -    let using_display = display_space != 0u64
 -    rs.space = if using_display { display_space } else { opt_p(MacGfx.color_space_create(rs.cg_color_space)) }
-+    // DeviceRGB avoids expensive per-frame Display P3 color management.
-+    let display_space = 0u64
-+    let using_display = false
-+    rs.space = opt_p(MacGfx.color_space_create(rs.cg_color_space))
++    rs.space = if srgb != 0u64 { srgb } else { opt_p(MacGfx.color_space_create(rs.cg_color_space)) }
      if rs.space == 0u64 { return rs }
      let pw = w * 2u64
      let ph = h * 2u64
-@@ -445,7 +441,7 @@
+-    rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 2u32 | (2u32 << 12u32)))
+-    if rs.ctx == 0u64 && using_display {
+-        MacGfx.cf_release(rs.cf_release, pv(rs.space))
+-        rs.space = opt_p(MacGfx.color_space_create(rs.cg_color_space))
+-        if rs.space != 0u64 {
+-            rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 2u32 | (2u32 << 12u32)))
+-        }
+-    }
++    rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 6u32 | (2u32 << 12u32)))
+     if rs.ctx == 0u64 {
+         if rs.space != 0u64 {
+             MacGfx.cf_release(rs.cf_release, pv(rs.space))
          }
          rs.space = opt_p(MacGfx.color_space_create(rs.cg_color_space))
          if rs.space != 0u64 {
 -            rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 1u32 | (4u32 << 12u32)))
-+            rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 2u32 | (2u32 << 12u32)))
++            rs.ctx = opt_p(MacGfx.bitmap_ctx_create(rs.cg_bitmap_ctx_create, Option<std.ffi.MutPtr<()>>.None, std.ffi.CSize.from_u64(pw), std.ffi.CSize.from_u64(ph), std.ffi.CSize.from_u64(8u64), std.ffi.CSize.from_u64(0u64), pv(rs.space), 6u32 | (2u32 << 12u32)))
          }
      }
      if rs.ctx == 0u64 { return rs }
-@@ -813,37 +809,37 @@
+@@ -534,6 +534,10 @@
+ 
+ fn fill_rrect(rs: RenderState, x: f64, y: f64, w: f64, h: f64, rtl: f32, rtr: f32, rbr: f32, rbl: f32, cr: f64, cg: f64, cb: f64, ca: f64) needs { MacGfx, std.Unsafe } {
+     MacGfx.set_rgb_fill(rs.cg_rgb_fill, pv(rs.ctx), cr, cg, cb, ca)
++    if rtl <= 0.01f32 && rtr <= 0.01f32 && rbr <= 0.01f32 && rbl <= 0.01f32 {
++        MacGfx.fill_rect(rs.cg_fill_rect, pv(rs.ctx), x, rs.h.to_f64() - (y + h), w, h)
++        return
++    }
+     rrect_path(rs, x, y, w, h, rtl, rtr, rbr, rbl)
+     MacGfx.fill_path(rs.cg_fill_path, pv(rs.ctx))
+ }
+@@ -638,8 +642,12 @@
+     }
+     let (fr, fg, fb, fa) = premul_srgb(fr0, fg0, fb0, fa0)
+     let (br, bg, bb, ba) = premul_srgb(sr0, sg0, sb0, sa0)
+-    MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
+-    if has_clip { apply_clip(rs, clx, cly, clw, clh, cr0, cr1, cr2, cr3) }
++    let saved = false
++    if has_clip {
++        MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
++        apply_clip(rs, clx, cly, clw, clh, cr0, cr1, cr2, cr3)
++        saved = true
++    }
+     let bw64 = if bw > 0.0f32 { bw.to_f64() } else { 0.0 }
+     if bw64 > 0.01 && ba > 0.001 {
+         fill_rrect(rs, rx.to_f64(), ry.to_f64(), rw.to_f64(), rh.to_f64(), rtl, rtr, rbr, rbl, br, bg, bb, ba)
+@@ -655,7 +663,7 @@
+             fill_rrect(rs, rx.to_f64(), ry.to_f64(), rw.to_f64(), rh.to_f64(), rtl, rtr, rbr, rbl, fr, fg, fb, fa)
+         }
+     }
+-    MacGfx.restore_gstate(rs.cg_restore, pv(rs.ctx))
++    if saved { MacGfx.restore_gstate(rs.cg_restore, pv(rs.ctx)) }
+ }
+ 
+ fn draw_run(rs: RenderState, b: [u8], clips: [ClipRect], clip_count: u64, text_bytes: [u8]) needs { MacGfx, std.Unsafe, CLib } {
+@@ -813,37 +821,37 @@
      MacGfx.cf_release(rs.cf_release, pv(font))
  }
  
@@ -96,7 +178,7 @@
          if slots[i].id > mx { mx = slots[i].id }
          i += 1u64
      }
-@@ -941,7 +937,7 @@
+@@ -941,7 +949,7 @@
  
  fn present_layer_mac(rs: RenderState, layer: u64, max_band: u64,
      quads: [QuadInst], images: [ImageInst], runs: [TextRun], text_bytes: [u8], clips: [ClipRect],
@@ -105,7 +187,7 @@
      let band = 0u64
      while band <= max_band {
          let qi = 0u64
-@@ -973,7 +969,7 @@
+@@ -973,7 +981,7 @@
      }
  }
  
@@ -114,7 +196,15 @@
      if rs.ctx == 0u64 { return }
      let w = rs.w.to_f64()
      let h = rs.h.to_f64()
-@@ -1104,24 +1100,16 @@
+@@ -1009,7 +1017,6 @@
+         rn += 1u64
+     }
+     MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
+-    MacGfx.clear_rect(rs.cg_clear_rect, pv(rs.ctx), 0.0, 0.0, w, h)
+     MacGfx.set_rgb_fill(rs.cg_rgb_fill, pv(rs.ctx), 0.11, 0.11, 0.12, 1.0)
+     MacGfx.fill_rect(rs.cg_fill_rect, pv(rs.ctx), 0.0, 0.0, w, h)
+     present_layer_mac(rs, 0u64, max_band, quads, images, runs, text_bytes, clips, img_slots, 0u64)
+@@ -1104,24 +1111,20 @@
              clh = c3.to_f64()
          }
      }
@@ -125,16 +215,22 @@
 -    if cgimg == 0u64 {
 -        MacGfx.cf_release(rs.cf_release, pv(provider))
 -        return
--    }
 +    let cgimg = slot.cg
 +    if cgimg == 0u64 { return }
-     MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
-     if has_clip { apply_clip(rs, clx, cly, clw, clh, cr0, cr1, cr2, cr3) }
++    let saved = false
++    if has_clip {
++        MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
++        apply_clip(rs, clx, cly, clw, clh, cr0, cr1, cr2, cr3)
++        saved = true
+     }
+-    MacGfx.save_gstate(rs.cg_save, pv(rs.ctx))
+-    if has_clip { apply_clip(rs, clx, cly, clw, clh, cr0, cr1, cr2, cr3) }
      let y_bottom = rs.h.to_f64() - (ry + rh)
      MacGfx.draw_image(rs.cg_draw_image, pv(rs.ctx), NsRect { x: rx, y: y_bottom, w: rw, h: rh }, pv(cgimg))
-     MacGfx.restore_gstate(rs.cg_restore, pv(rs.ctx))
+-    MacGfx.restore_gstate(rs.cg_restore, pv(rs.ctx))
 -    MacGfx.cf_release(rs.cf_release, pv(cgimg))
 -    MacGfx.cf_release(rs.cf_release, pv(provider))
++    if saved { MacGfx.restore_gstate(rs.cg_restore, pv(rs.ctx)) }
  }
  
 -fn present_render(rs: RenderState, quads: [QuadInst], images: [ImageInst], runs: [TextRun], text_bytes: [u8], clips: [ClipRect], img_slots: [ImageSlot; 8]) needs { MacGfx, CLib, std.Unsafe } {
@@ -142,7 +238,7 @@
      present_layers(rs, quads, images, runs, text_bytes, clips, img_slots)
  }
  
-@@ -1238,10 +1226,10 @@
+@@ -1238,10 +1241,10 @@
  }
  
  fn make_state_ptr() -> std.ffi.MutPtr<HostState> needs { CLib, std.Unsafe } {
@@ -155,7 +251,7 @@
      let font_buf = cmalloc(128u64)
      if font_buf.raw() != 0u64 { font_buf.write_at(0u64, 0u8) }
      let init = HostState {
-@@ -1273,7 +1261,7 @@
+@@ -1273,7 +1276,7 @@
          events_len: 0u32
          render: 0u64
          font_buf: font_buf.raw()
@@ -164,7 +260,16 @@
          events: [zero, zero, zero, zero, zero, zero, zero, zero]
      }
      sp.write(init)
-@@ -2111,17 +2099,19 @@
+@@ -1311,6 +1314,8 @@
+         AppKit.set_content_view(win, view)
+         AppKit.set_image_scaling(view, 2u64)
+         AppKit.set_image_alignment(view, 2u64)
++        let srgb = AppKit.srgb_color_space(CLib.get_class(std.ffi.cstr_static("NSColorSpace")))
++        if srgb.raw != 0u64 { AppKit.set_color_space(win, srgb) }
+         let bgc = AppKit.color_red(CLib.get_class(std.ffi.cstr_static("NSColor")), 15.0 / 255.0, 17.0 / 255.0, 21.0 / 255.0, 1.0)
+         if bgc != 0u64 { AppKit.set_background_color(win, ObjcId { raw: bgc }) }
+         AppKit.order_front(win, win)
+@@ -2111,17 +2116,19 @@
  }
  @c_fn("blood_ui_image")
  pub fn image(host: u64, id: u64, rgba: [u8], w: u64, h: u64) -> u64 {
@@ -185,7 +290,7 @@
          if prev.data != 0u64 { free_raw(prev.data) }
          let data = cmalloc(need)
          if data.raw() == 0u64 {
-@@ -2136,28 +2126,43 @@
+@@ -2136,28 +2143,43 @@
              let g = rgba[o + 1u64].to_u32()
              let b = rgba[o + 2u64].to_u32()
              let a = rgba[o + 3u64].to_u32()
@@ -233,7 +338,7 @@
          if prev.data != 0u64 { free_raw(prev.data) }
          st.images[slot_ix] = empty_img_slot()
          sp.write(st)
-@@ -2428,6 +2433,8 @@
+@@ -2428,6 +2450,8 @@
      let stage = std.sys.Env.var("BLOODY_APPS_FFI_ROOT") ?? "."
      let raw_args = std.os.args()
      let out: Vec<str> = []
@@ -242,7 +347,7 @@
      let link = false
      let mf = ""
      let orig = ""
-@@ -2441,7 +2448,13 @@
+@@ -2441,7 +2465,13 @@
              i += 1u64
              continue
          }
@@ -257,7 +362,7 @@
              i += 2u64
              continue
          }
-@@ -2451,7 +2464,12 @@
+@@ -2451,7 +2481,12 @@
              i += 2u64
              continue
          }
@@ -271,7 +376,7 @@
              i += 1u64
              continue
          }
-@@ -2536,6 +2554,16 @@
+@@ -2536,6 +2571,16 @@
      }
      if link {
          if target == "x86_64-macos" || target == "aarch64-macos" {
