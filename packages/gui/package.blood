@@ -5,8 +5,8 @@ Package {
         symbols: ["bym_glass_*", "bym_now_*"]
         linux: Link {
             c_sources: ["c/glass_linux.c", "c/title_bar_linux.c", "c/now_playing_linux.c"]
-            include_dirs: ["c"]
-            c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra"]
+            include_dirs: ["c", "c/dbusarch"]
+            c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra", "-I/usr/include/dbus-1.0"]
             libs: ["wayland-client", "xcb", "dbus-1"]
             ld_flags: ["-pthread"]
         }
