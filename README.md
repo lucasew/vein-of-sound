@@ -9,7 +9,7 @@
 - **Your music, as you left it.** Sign in to get your own home page, playlists, likes and Premium quality, or just listen as a guest.
 - **Lyrics that follow the song**, in the side drawer or on a full Now Playing page.
 - **Built for the keyboard.** `⌘K` finds any song, playlist or command.
-- **At home on the Mac.** Media keys and macOS's Now Playing controls work, and your session stays in the Keychain.
+- **At home on your desktop.** Media keys and macOS's Now Playing controls work, Linux exposes the song and artwork over MPRIS 2, and the Mac session stays in the Keychain.
 - **Small.** The Mac download is about 5 MB. No Electron, and no web page behind the player.
 
 | Now Playing | Playlist and lyrics |

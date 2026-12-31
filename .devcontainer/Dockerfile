@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfontconfig-dev \
     fonts-noto-cjk \
     libdbus-1-dev \
+    dbus \
     libgnutls28-dev \
     mesa-vulkan-drivers \
     libvulkan1 \

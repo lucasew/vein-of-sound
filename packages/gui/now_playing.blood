@@ -32,7 +32,7 @@ pub shareable extern service NowCenter {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Remote { Play, Pause, Toggle, Next, Prev, Seek(u64) }
+pub enum Remote { Play, Pause, Toggle, Next, Prev, Seek(u64), Quit }
 
 @derive(Copy, Eq, Show)
 pub enum Stand { Stopped, Waiting, Playing, Paused }
@@ -171,12 +171,13 @@ priv fn move_for(order: Remote) -> core.Msg {
         .Next => .Next
         .Prev => .Prev
         .Seek(ms) => .SeekTo(ms)
+        .Quit => .Quit
         _ => .TogglePlay
     }
 }
 
 pub fn State.heed(mut s: State, order: Remote) {
-    if s.allows() & bit_for(order) == 0 { return }
+    if order != .Quit && s.allows() & bit_for(order) == 0 { return }
     let settled: Remote = if s.core.play.status == .Playing { .Play } else { .Pause }
     if order == settled { return }
     s.catch_up()
@@ -186,7 +187,8 @@ pub fn State.heed(mut s: State, order: Remote) {
 priv fn remote_of(order: NowOrder) -> Option<Remote> {
     let plain: [Remote; 5] = [.Play, .Pause, .Toggle, .Next, .Prev]
     if order.kind >= 1 && order.kind <= 5 { return .Some(plain[(order.kind - 1).to_u64()]) }
-    if order.kind == 6 { .Some(.Seek(order.pos_ms)) } else { .None }
+    if order.kind == 6 { return .Some(.Seek(order.pos_ms)) }
+    if order.kind == 7 { .Some(.Quit) } else { .None }
 }
 
 pub fn take_remotes() -> Vec<Remote> needs { NowCenter } {
