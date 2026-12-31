@@ -78,7 +78,7 @@ blood build vein.main --opt 3 -o out/vein
 
 ### Linux
 
-Install clang, lld, pkg-config, FFmpeg, PulseAudio, Wayland, XCB, xkbcommon, fontconfig, HarfBuzz, FreeType, D-Bus and GnuTLS development packages, wgpu-native 29.0.1.1, Python 3 and `lizard` (the same packages installed by the Linux jobs in `.github/workflows/ci.yml`), then:
+Install clang, lld, pkg-config, FFmpeg, PulseAudio, Wayland, XCB, xkbcommon, fontconfig, HarfBuzz, FreeType, D-Bus and GnuTLS development packages, wgpu-native 29.0.1.1, Python 3 and `lizard` (the same packages installed by the Linux jobs in `.github/workflows/autorelease.yml`), then:
 
 ```sh
 blood pkg fetch

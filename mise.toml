@@ -36,7 +36,7 @@ bash scripts/package-dmg.sh --smoke
 """
 
 [tasks.release]
-description = "Tag the next version and start the release workflow"
+description = "Tag the next version and push it to start Autorelease"
 usage = '''
 arg "<version>" help="New version" {
   choices "next" "major" "minor" "patch"
@@ -48,10 +48,5 @@ set -euo pipefail
 tag="$(svu ${usage_version})"
 git tag "$tag"
 git push origin "$tag"
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
-  gh workflow run release.yml --ref "$tag" -f tag="$tag"
-else
-  goreleaser release --clean
-fi
 printf '%s\n' "$tag"
 '''

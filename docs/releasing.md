@@ -2,10 +2,7 @@
 
 Releases are automated with [GoReleaser](https://goreleaser.com/) and `svu`.
 
-There are two workflows:
-
-- `.github/workflows/autorelease.yml` runs on pushes, pull requests, weekly and on manual `workflow_dispatch`. Pick `patch`, `minor` or `major` to create the next tag with `svu` and start the release.
-- `.github/workflows/release.yml` builds the artifacts on GitHub runners and publishes them with GoReleaser. The macOS job builds and signs `Vein of Sound.app` and creates `Vein-of-Sound.dmg`; the Linux jobs build `Vein-of-Sound-amd64.deb`, `Vein-of-Sound-arm64.deb` and the FFmpeg source archive. The publish job writes `checksums.txt` and runs `goreleaser release --clean`, which uploads the artifacts to the GitHub release.
+The `.github/workflows/autorelease.yml` workflow handles checks, tags, builds and publishing. On pushes and pull requests it runs the quality gate, macOS tests and packager check. A pushed tag or a manual `workflow_dispatch` (`patch`, `minor` or `major` with `svu`) builds the artifacts on the platform runners and publishes the GitHub release with GoReleaser. The macOS job builds and signs `Vein of Sound.app` and creates `Vein-of-Sound.dmg`; the Linux jobs build `Vein-of-Sound-amd64.deb`, `Vein-of-Sound-arm64.deb` and the FFmpeg source archive. The publish job writes `checksums.txt` and runs `goreleaser release --clean`, which uploads every artifact to the GitHub release.
 
 `.svu.yml` keeps tags without a `v` prefix (`0.2.0`). The version in the tag becomes the app and package version.
 
@@ -16,7 +13,7 @@ git tag 0.2.0
 git push origin 0.2.0
 ```
 
-or let `mise release patch` / `mise release minor` / `mise release major` do it.
+or let `mise release patch` / `mise release minor` / `mise release major` tag and push it.
 
 Before releasing, run `scripts/live-check` on your own connection: it plays a real song. `CODESIGN_IDENTITY="Developer ID Application" scripts/test-update` tries an update with your real signature.
 

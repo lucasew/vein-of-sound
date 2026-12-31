@@ -1,6 +1,6 @@
-# GoReleaser publishes the artifacts built by .github/workflows/release.yml:
-# the macOS arm64 DMG (built and signed on a Mac), the Linux amd64/arm64 .deb
-# packages, the FFmpeg source archive, and SHA-256 checksums.
+# GoReleaser publishes all release artifacts prepared by
+# .github/workflows/autorelease.yml: the macOS arm64 DMG, the Linux
+# amd64/arm64 .deb packages, the FFmpeg source archive, and SHA-256 checksums.
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
 version: 2
 
@@ -8,6 +8,10 @@ project_name: vein-of-sound
 
 builds:
   - skip: true
+
+before:
+  hooks:
+    - sh -c 'for f in release/Vein-of-Sound.dmg release/Vein-of-Sound-amd64.deb release/Vein-of-Sound-arm64.deb release/ffmpeg-*.tar.xz; do test -e "$f" || { echo "missing release artifact $f" >&2; exit 1; }; done'
 
 checksum:
   name_template: checksums.txt
@@ -31,8 +35,10 @@ release:
   github:
     owner: lucasew
     name: vein-of-sound
+  name_template: "{{ .Tag }}"
   draft: false
   prerelease: auto
+  replace_existing_artifacts: true
   extra_files:
     - glob: release/Vein-of-Sound.dmg
     - glob: release/Vein-of-Sound-amd64.deb
