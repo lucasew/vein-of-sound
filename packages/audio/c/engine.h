@@ -1,5 +1,5 @@
-#ifndef BLOODYM_ENGINE_H
-#define BLOODYM_ENGINE_H
+#ifndef VEIN_ENGINE_H
+#define VEIN_ENGINE_H
 
 #include <stdint.h>
 

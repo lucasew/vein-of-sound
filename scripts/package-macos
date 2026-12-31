@@ -17,11 +17,11 @@ if [ -n "$NOTARY_KEY" ]; then
 fi
 
 STAGE=out/dmg
-APP="$STAGE/Bloodym.app"
-DMG=out/Bloodym.dmg
+APP="$STAGE/Vein of Sound.app"
+DMG=out/Vein-of-Sound.dmg
 BIN="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
-ICONS=out/bloodym.iconset
+ICONS=out/vein.iconset
 FFMPEG="$PWD/out/ffmpeg"
 
 scripts/test-macos
@@ -30,13 +30,13 @@ scripts/ffmpeg
 rm -rf "$STAGE" "$ICONS"
 mkdir -p "$BIN" "$RES" "$ICONS"
 
-blood build gui.main --opt 3 -o "$BIN/bloodym-gui"
+blood build gui.main --opt 3 -o "$BIN/vein-gui"
 clang -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -mmacosx-version-min=15.0 \
-  -framework Cocoa -framework WebKit -framework Security macos/signin.m -o "$BIN/bloodym-signin"
+  -framework Cocoa -framework WebKit -framework Security macos/signin.m -o "$BIN/vein-signin"
 clang -fobjc-arc -O2 -Wall -Wextra -mmacosx-version-min=15.0 \
-  -framework Foundation -framework JavaScriptCore macos/unlock.m -o "$BIN/bloodym-unlock"
+  -framework Foundation -framework JavaScriptCore macos/unlock.m -o "$BIN/vein-unlock"
 clang -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -mmacosx-version-min=15.0 \
-  -framework Foundation -framework Security macos/update.m -o "$BIN/bloodym-update"
+  -framework Foundation -framework Security macos/update.m -o "$BIN/vein-update"
 
 cp -R assets/fonts "$RES/fonts"
 cp -R assets/solver "$RES/solver"
@@ -50,24 +50,24 @@ for size in 16 32 128 256 512; do
   sips -z "$size" "$size" out/icon.png --out "$ICONS/icon_${size}x${size}.png" >/dev/null
   sips -z $((size * 2)) $((size * 2)) out/icon.png --out "$ICONS/icon_${size}x${size}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONS" -o "$RES/bloodym.icns"
+iconutil -c icns "$ICONS" -o "$RES/vein.icns"
 rm -rf "$ICONS" out/icon.png
 
-oldest="$(python3 macos/bundle_libs.py "$BIN/bloodym-gui" "$APP/Contents/Frameworks" "$FFMPEG/lib")"
+oldest="$(python3 macos/bundle_libs.py "$BIN/vein-gui" "$APP/Contents/Frameworks" "$FFMPEG/lib")"
 plutil -replace LSMinimumSystemVersion -string "$oldest" "$APP/Contents/Info.plist"
 
 SIGN=(codesign --force --sign "$IDENTITY")
 [ "$IDENTITY" = - ] || SIGN+=(--options runtime --timestamp)
 "${SIGN[@]}" "$APP"/Contents/Frameworks/*.dylib
-"${SIGN[@]}" --identifier io.github.gusquadri.bloodym.signin "$BIN/bloodym-signin"
-"${SIGN[@]}" --identifier io.github.gusquadri.bloodym.unlock --entitlements macos/jit.entitlements "$BIN/bloodym-unlock"
-"${SIGN[@]}" --identifier io.github.gusquadri.bloodym.update "$BIN/bloodym-update"
+"${SIGN[@]}" --identifier io.github.lucasew.vein-of-sound.signin "$BIN/vein-signin"
+"${SIGN[@]}" --identifier io.github.lucasew.vein-of-sound.unlock --entitlements macos/jit.entitlements "$BIN/vein-unlock"
+"${SIGN[@]}" --identifier io.github.lucasew.vein-of-sound.update "$BIN/vein-update"
 "${SIGN[@]}" --entitlements macos/jit.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -quiet -volname Bloodym -srcfolder "$STAGE" -format UDZO "$DMG"
+hdiutil create -quiet -volname "Vein of Sound" -srcfolder "$STAGE" -format UDZO "$DMG"
 rm "$STAGE/Applications"
 
 if [ "$IDENTITY" != - ]; then

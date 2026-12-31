@@ -4,7 +4,7 @@
 #include <libproc.h>
 #include <unistd.h>
 
-static NSString *const kService = @"bloodym";
+static NSString *const kService = @"vein";
 static NSString *const kAccount = @"youtube-music";
 static NSString *const kStart = @"https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 
@@ -25,7 +25,7 @@ static BOOL vault_save(NSString *cookie) {
     if (!vault_clear()) return NO;
     NSMutableDictionary *item = [vault_key() mutableCopy];
     item[(__bridge id)kSecValueData] = [cookie dataUsingEncoding:NSUTF8StringEncoding];
-    item[(__bridge id)kSecAttrLabel] = @"Bloodym YouTube Music session";
+    item[(__bridge id)kSecAttrLabel] = @"Vein of Sound YouTube Music session";
     return SecItemAdd((__bridge CFDictionaryRef)item, NULL) == errSecSuccess;
 }
 
@@ -42,11 +42,11 @@ static NSString *path_of(pid_t pid) {
     return proc_pidpath(pid, path, sizeof(path)) > 0 ? @(path) : @"";
 }
 
-static BOOL asked_by_bloodym(void) {
+static BOOL asked_by_vein(void) {
     NSString *home = path_of(getpid()).stringByDeletingLastPathComponent;
     NSString *parent = path_of(getppid());
-    return [parent isEqualToString:[home stringByAppendingPathComponent:@"bloodym-gui"]] ||
-           [parent isEqualToString:[home stringByAppendingPathComponent:@"Bloodym"]];
+    return [parent isEqualToString:[home stringByAppendingPathComponent:@"vein-gui"]] ||
+           [parent isEqualToString:[home stringByAppendingPathComponent:@"vein"]];
 }
 
 static int hand_over(NSString *cookie) {
@@ -181,8 +181,8 @@ static int run_window(void) {
 
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        if (argc != 2 || !asked_by_bloodym()) {
-            fputs("bloodym-signin is started by bloodym\n", stderr);
+        if (argc != 2 || !asked_by_vein()) {
+            fputs("vein-signin is started by vein\n", stderr);
             return 2;
         }
         NSString *verb = @(argv[1]);

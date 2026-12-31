@@ -66,7 +66,7 @@ int main(void) {
         NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
         if (args.count == 4 && [args[1] isEqualToString:@"prepare"]) return prepare(args[2], args[3]);
         if (args.count == 5 && [args[1] isEqualToString:@"unlock"]) return unlock(args[2], args[3], args[4]);
-        fputs("usage: bloodym-unlock prepare PLAYER OUT | unlock SCRIPT SIGNATURE PACE\n", stderr);
+        fputs("usage: vein-unlock prepare PLAYER OUT | unlock SCRIPT SIGNATURE PACE\n", stderr);
         return 2;
     }
 }

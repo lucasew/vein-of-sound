@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 @derive(Copy, std.Json)
 pub struct ReplayReport {

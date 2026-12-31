@@ -1,11 +1,11 @@
-namespace bloodym
+namespace vein
 
 priv fn config_dir() -> str needs { std.sys.Env } {
     if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() {
-        return "$xdg/bloodym"
+        return "$xdg/vein"
     }
     let home = std.sys.Env.var("HOME") ?? "/tmp"
-    "$home/.config/bloodym"
+    "$home/.config/vein"
 }
 
 priv fn run_cli_search(query: str) -> u8 needs { http.Client, std.sys.Stdio } {
@@ -25,7 +25,7 @@ priv fn run_cli_search(query: str) -> u8 needs { http.Client, std.sys.Stdio } {
 priv fn run_tui_session(move initial: core.State, live: bool, save_path: str) -> u8 needs {
     std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, std.tasks.Tasks
 } {
-    let config = tui.RunConfig { title: "Bloodym", mouse: true }
+    let config = tui.RunConfig { title: "Vein of Sound", mouse: true }
     let rt = tui.Runtime.new<core.Msg>(120, 36, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
     rt.set_theme(blood_theme())
     let wake = terminal.WakeChannel.open()

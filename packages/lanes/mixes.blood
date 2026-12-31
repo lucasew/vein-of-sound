@@ -1,6 +1,7 @@
 namespace lanes
 
 priv const MIX_CACHE_CAP: u64 = 16
+priv const MIX_PAGES: u64 = 12
 priv const CUT_NOTE: str = "This playlist loaded only in part"
 
 pub struct MixDesk {
@@ -8,10 +9,11 @@ pub struct MixDesk {
     pub dir: str = ""
     id: str = ""
     next: str = ""
+    pages: u64 = 0
     cached: Map<str, innertube.SongPage> = Map.new()
 }
 
-pub fn MixDesk.resting(d: MixDesk) -> bool { d.next.is_empty() }
+pub fn MixDesk.resting(d: MixDesk) -> bool { d.next.is_empty() || d.pages >= MIX_PAGES }
 
 pub fn MixDesk.seat(mut d: MixDesk, account: innertube.Account) {
     if d.account == account { return }
@@ -19,6 +21,7 @@ pub fn MixDesk.seat(mut d: MixDesk, account: innertube.Account) {
     d.cached = Map.new()
     d.id = ""
     d.next = ""
+    d.pages = 0
 }
 
 priv fn MixDesk.remember(mut d: MixDesk, id: str, move page: innertube.SongPage) {
@@ -54,7 +57,10 @@ priv fn MixDesk.show(mut d: MixDesk, move page: innertube.SongPage) -> Vec<core.
 }
 
 priv fn MixDesk.extend(mut d: MixDesk, page: innertube.SongPage) -> Vec<core.Msg> {
-    d.next = page.next.clone()
+    let seen = d.next.clone()
+    let next = page.next.clone()
+    d.pages += 1
+    d.next = if d.pages >= MIX_PAGES || page.tracks.is_empty() || next == seen { "" } else { next }
     let news: Vec<core.Msg> = if page.tracks.is_empty() { [] } else { [.MixMore { id: d.id.clone(), tracks: page.tracks.clone() }] }
     if page.cut {
         let _ = d.cached.shift_remove(d.id)
@@ -68,6 +74,7 @@ priv fn MixDesk.extend(mut d: MixDesk, page: innertube.SongPage) -> Vec<core.Msg
 pub fn MixDesk.open(mut d: MixDesk, id: str) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs } {
     d.id = id.clone()
     d.next = ""
+    d.pages = 0
     let kept = mix_from_fixture(d.dir)
     if !kept.is_empty() { return [.MixLoaded { id: id.clone(), tracks: kept }] }
     if d.cached.get_view(id) is .Some(hit) {

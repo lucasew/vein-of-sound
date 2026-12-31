@@ -2,6 +2,8 @@
 "github:anomalyco/blood" = "0.0.28"
 zig = "0.16.0"
 go = "1.27.4"
+goreleaser = "2.20.6"
+svu = "3.3.0"
 
 [tasks.install]
 description = "Fetch Blood dependencies and prepare the zig/bloody-apps toolchain"
@@ -16,7 +18,7 @@ description = "Run the native Blood test suite"
 run = "bash scripts/blood.sh test --release"
 
 [tasks.package]
-description = "Build the Bloodym DMG into artifacts/"
+description = "Build the Vein of Sound DMG into artifacts/"
 run = "bash scripts/package-dmg.sh"
 
 [tasks."package:check"]
@@ -32,3 +34,24 @@ fi
 go -C packaging/dmg vet ./...
 bash scripts/package-dmg.sh --smoke
 """
+
+[tasks.release]
+description = "Tag the next version and start the release workflow"
+usage = '''
+arg "<version>" help="New version" {
+  choices "next" "major" "minor" "patch"
+  default "next"
+}
+'''
+run = '''
+set -euo pipefail
+tag="$(svu ${usage_version})"
+git tag "$tag"
+git push origin "$tag"
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  gh workflow run release.yml --ref "$tag" -f tag="$tag"
+else
+  goreleaser release --clean
+fi
+printf '%s\n' "$tag"
+'''

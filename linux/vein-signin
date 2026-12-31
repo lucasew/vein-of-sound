@@ -4,13 +4,13 @@ from urllib.parse import urlsplit
 
 START = ("https://accounts.google.com/ServiceLogin?service=youtube"
          "&continue=https%3A%2F%2Fmusic.youtube.com%2F")
-HOME = os.path.dirname(os.path.realpath(__file__))
 BROKEN = (ImportError, ValueError, RuntimeError)
 
 
-def asked_by_bloodym():
+def asked_by_vein():
     try:
-        return os.readlink(f"/proc/{os.getppid()}/exe") == os.path.join(HOME, "bloodym-gui")
+        exe = os.readlink(f"/proc/{os.getppid()}/exe")
+        return os.path.basename(exe) in ("vein-gui", "vein")
     except OSError:
         return False
 
@@ -19,7 +19,7 @@ def keyring():
     import gi
     gi.require_version("Secret", "1")
     from gi.repository import Secret
-    schema = Secret.Schema.new("bloodym.session", Secret.SchemaFlags.NONE,
+    schema = Secret.Schema.new("vein.session", Secret.SchemaFlags.NONE,
                                {"account": Secret.SchemaAttributeType.STRING})
     return Secret, schema, {"account": "youtube-music"}
 
@@ -27,7 +27,7 @@ def keyring():
 def vault_save(cookie):
     Secret, schema, key = keyring()
     return Secret.password_store_sync(schema, key, Secret.COLLECTION_DEFAULT,
-                                      "Bloodym YouTube Music session", cookie, None)
+                                      "Vein of Sound YouTube Music session", cookie, None)
 
 
 def vault_load():
@@ -131,13 +131,13 @@ def answer(verb):
 
 
 def main():
-    if len(sys.argv) != 2 or not asked_by_bloodym():
-        print("bloodym-signin is started by bloodym", file=sys.stderr)
+    if len(sys.argv) != 2 or not asked_by_vein():
+        print("vein-signin is started by vein-gui", file=sys.stderr)
         return 2
     try:
         return answer(sys.argv[1])
     except BROKEN as error:
-        print(f"bloodym-signin: {error}", file=sys.stderr)
+        print(f"vein-signin: {error}", file=sys.stderr)
         return 1
 
 

@@ -35,9 +35,9 @@ Workspace {
 WORKSPACE
 cat >"$app/package.blood" <<'PACKAGE'
 Package {
-    name: "bloodym_mac"
+    name: "vein_mac"
     version: "0.1.0"
-    entry: "bloodym_mac.main"
+    entry: "vein_mac.main"
     ffi: Ffi { symbols: ["*", "@indirect"] }
     deps: [
         Dep { name: "gui", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
@@ -53,7 +53,7 @@ Package {
 }
 PACKAGE
 cat >"$app/main.blood" <<'MAIN'
-namespace bloodym_mac
+namespace vein_mac
 
 pub fn main() -> u8 {
     let dns_key = std.crypto.SipKey.from_bytes([0x62u8, 0x6c, 0x6f, 0x6f, 0x64, 0x79, 0x6d, 0x31, 0x32, 0x30, 0x32, 0x36, 0x66, 0x61, 0x73, 0x74])
@@ -71,8 +71,8 @@ MAIN
 cat >"$app/eletrocromo.json" <<'JSON'
 {
   "schema_version": 1,
-  "package_id": "io.github.gusquadri.bloodym",
-  "app_name": "Bloodym",
+  "package_id": "io.github.lucasew.veinofsound",
+  "app_name": "Vein of Sound",
   "version_name": "0.1.0",
   "version_code": 1,
   "go_main": ".",

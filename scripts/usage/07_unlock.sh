@@ -7,7 +7,7 @@ trap 'rm -rf "$dir"' EXIT
 
 refuses() {
   local status=0
-  linux/bloodym-unlock "$@" >"$dir/said" 2>"$dir/why" || status=$?
+  linux/vein-unlock "$@" >"$dir/said" 2>"$dir/why" || status=$?
   [ "$status" = 1 ] && [ ! -s "$dir/said" ] && [ "$(wc -l <"$dir/why")" = 1 ] || { echo "not refused in one line: $*"; exit 1; }
 }
 
@@ -17,7 +17,7 @@ echo 'x{{{' >"$dir/broken.js"
 printf '\xff\xfe' >"$dir/binary.js"
 : >"$dir/empty.js"
 
-[ "$(linux/bloodym-unlock unlock "$dir/good.js" abc xyz)" = $'s:abc\nn:xyz' ]
+[ "$(linux/vein-unlock unlock "$dir/good.js" abc xyz)" = $'s:abc\nn:xyz' ]
 for name in half broken binary empty missing; do refuses unlock "$dir/$name.js" abc xyz; done
 refuses prepare "$dir/broken.js" "$dir/out.js"
 [ ! -e "$dir/out.js" ]

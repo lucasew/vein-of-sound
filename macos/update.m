@@ -6,13 +6,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#ifndef BLOODYM_FEED
-#define BLOODYM_FEED "https://api.github.com/repos/gusquadri/bloodym/releases/latest"
+#ifndef VEIN_FEED
+#define VEIN_FEED "https://api.github.com/repos/lucasew/vein-of-sound/releases/latest"
 #endif
 
-static NSString *const kPage = @"https://github.com/gusquadri/bloodym/releases/latest";
-static NSString *const kImage = @"Bloodym.dmg";
-static NSString *const kApp = @"Bloodym.app";
+static NSString *const kPage = @"https://github.com/lucasew/vein-of-sound/releases/latest";
+static NSString *const kImage = @"Vein-of-Sound.dmg";
+static NSString *const kApp = @"Vein of Sound.app";
 static NSString *const kReopen = @"n=0; while /bin/kill -0 \"$0\" 2>/dev/null && [ $n -lt 300 ]; do n=$((n+1)); /bin/sleep 0.1; done; exec /usr/bin/open \"$1\"";
 
 @interface Release : NSObject
@@ -31,17 +31,17 @@ static NSString *path_of(pid_t pid) {
 
 static NSString *home_dir(void) { return path_of(getpid()).stringByDeletingLastPathComponent; }
 
-static BOOL asked_by_bloodym(void) {
+static BOOL asked_by_vein(void) {
     NSString *parent = path_of(getppid());
-    return [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"bloodym-gui"]] ||
-           [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"Bloodym"]];
+    return [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"vein-gui"]] ||
+           [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"vein"]];
 }
 
 static NSString *app_path(void) { return home_dir().stringByDeletingLastPathComponent.stringByDeletingLastPathComponent; }
 
 static NSString *shelf(void) {
     const char *home = getenv("HOME");
-    return [@(home ? home : "/nonexistent") stringByAppendingPathComponent:@"Library/Caches/bloodym/update"];
+    return [@(home ? home : "/nonexistent") stringByAppendingPathComponent:@"Library/Caches/vein/update"];
 }
 
 static NSString *staged_app(void) { return [shelf() stringByAppendingPathComponent:kApp]; }
@@ -126,7 +126,7 @@ static BOOL can_replace(void) {
 static NSURLSessionConfiguration *manners(void) {
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.timeoutIntervalForRequest = 30;
-    config.HTTPAdditionalHeaders = @{@"User-Agent": @"Bloodym", @"Accept": @"application/vnd.github+json"};
+    config.HTTPAdditionalHeaders = @{@"User-Agent": @"Vein of Sound", @"Accept": @"application/vnd.github+json"};
     return config;
 }
 
@@ -139,7 +139,7 @@ static NSData *read_feed(NSInteger *status) {
     __block NSInteger code = 0;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     NSURLSession *session = [NSURLSession sessionWithConfiguration:manners()];
-    [[session dataTaskWithURL:[NSURL URLWithString:@BLOODYM_FEED] completionHandler:^(NSData *data, NSURLResponse *answer, NSError *error) {
+    [[session dataTaskWithURL:[NSURL URLWithString:@VEIN_FEED] completionHandler:^(NSData *data, NSURLResponse *answer, NSError *error) {
         if (!error) {
             body = data;
             code = status_of(answer);
@@ -341,8 +341,8 @@ static int run(NSString *verb) {
 
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        if (argc == 2 && asked_by_bloodym()) return run(@(argv[1]));
-        fputs("bloodym-update is started by bloodym\n", stderr);
+        if (argc == 2 && asked_by_vein()) return run(@(argv[1]));
+        fputs("vein-update is started by vein\n", stderr);
         return 2;
     }
 }

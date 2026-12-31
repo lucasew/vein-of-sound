@@ -17,7 +17,7 @@ static int ask_helper(char *exe, char *verb) {
     extern char **environ;
     env = environ;
     *strrchr(exe, '/') = 0;
-    snprintf(helper, sizeof(helper), "%s/bloodym-update", exe);
+    snprintf(helper, sizeof(helper), "%s/vein-update", exe);
     if (posix_spawn(&child, helper, NULL, NULL, args, env) != 0) return 3;
     waitpid(child, &status, 0);
     return WIFEXITED(status) ? WEXITSTATUS(status) : 4;

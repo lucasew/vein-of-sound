@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Bloodym
+Name=Vein of Sound
 Comment=YouTube Music without the browser
-Exec=bloodym-gui
-Icon=bloodym
+Exec=vein-gui
+Icon=vein
 Categories=AudioVideo;Audio;Player;
-StartupWMClass=bloodym-gui
+StartupWMClass=vein-gui

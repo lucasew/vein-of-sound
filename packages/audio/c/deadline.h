@@ -1,5 +1,5 @@
-#ifndef BLOODYM_DEADLINE_H
-#define BLOODYM_DEADLINE_H
+#ifndef VEIN_DEADLINE_H
+#define VEIN_DEADLINE_H
 
 #include <stdint.h>
 #include <time.h>

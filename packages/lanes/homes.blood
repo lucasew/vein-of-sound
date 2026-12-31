@@ -1,13 +1,16 @@
 namespace lanes
 
+priv const HOME_PAGES: u64 = 4
+
 pub struct HomeDesk {
     pub account: innertube.Account = innertube.Account {}
     pub dir: str = ""
     mood: str = ""
     next: str = ""
+    pages: u64 = 0
 }
 
-pub fn HomeDesk.resting(d: HomeDesk) -> bool { d.next.is_empty() }
+pub fn HomeDesk.resting(d: HomeDesk) -> bool { d.next.is_empty() || d.pages >= HOME_PAGES }
 
 pub fn home_from_fixture(dir: str) -> innertube.HomePage needs { std.sys.Fs } {
     let .Some(raw) = (try std.sys.Fs.read("$dir/home_own.json")).ok() else { return innertube.HomePage {} }
@@ -22,6 +25,7 @@ priv fn HomeDesk.fetch(d: HomeDesk) -> innertube.HomePage needs { http.Client, s
 pub fn HomeDesk.open(mut d: HomeDesk, mood: str) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs } {
     d.mood = mood.clone()
     d.next = ""
+    d.pages = 0
     match try d.fetch() {
         .Ok(page) => {
             d.next = page.next.clone()
@@ -32,11 +36,17 @@ pub fn HomeDesk.open(mut d: HomeDesk, mood: str) -> Vec<core.Msg> needs { http.C
 }
 
 pub fn HomeDesk.turn_page(mut d: HomeDesk) -> Vec<core.Msg> needs { http.Client, std.sys.Clock } {
+    if d.next.is_empty() || d.pages >= HOME_PAGES { return [] }
+    let seen = d.next.clone()
     let found = try innertube.fetch_more_home(d.account, d.next)
     d.next = ""
     match move found {
         .Ok(page) => {
-            d.next = page.next.clone()
+            d.pages += 1
+            let next = page.next.clone()
+            if d.pages < HOME_PAGES && !page.shelves.is_empty() && next != seen {
+                d.next = next
+            }
             if page.shelves.is_empty() { [] } else { [.HomeMore { mood: d.mood.clone(), shelves: page.shelves.clone() }] }
         }
         .Err(e) => e.warning()

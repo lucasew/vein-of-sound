@@ -9,11 +9,11 @@ fail() { echo "package-linux: $1" >&2; exit 1; }
 
 VERSION="${VERSION:-0.0.0}"
 STAGE=out/deb
-APP="$STAGE/usr/lib/bloodym"
+APP="$STAGE/usr/lib/vein"
 SHARE="$STAGE/usr/share"
 ARCH="$(dpkg --print-architecture)"
 [ "$ARCH" != amd64 ] || export BLOOD_CPU="${BLOOD_CPU:-x86-64-v2}"
-DEB="out/Bloodym-$ARCH.deb"
+DEB="out/Vein-of-Sound-$ARCH.deb"
 FFMPEG="$PWD/out/ffmpeg"
 HELPERS="python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-javascriptcoregtk-4.1, gir1.2-secret-1, xdg-utils"
 
@@ -22,36 +22,36 @@ scripts/ffmpeg
 rm -rf "$STAGE"
 mkdir -p "$APP"/{bin,lib,assets} "$STAGE"/{DEBIAN,usr/bin}
 
-blood build gui.main --opt 3 -o "$APP/bin/bloodym-gui"
-blood build bloodym.main --opt 3 -o "$APP/bin/bloodym"
-install -m 755 linux/bloodym-{signin,unlock,update} "$APP/bin/"
+blood build gui.main --opt 3 -o "$APP/bin/vein-gui"
+blood build vein.main --opt 3 -o "$APP/bin/vein"
+install -m 755 linux/vein-{signin,unlock,update} "$APP/bin/"
 echo "$VERSION" >"$APP/version"
 cp -P "$FFMPEG"/lib/lib*.so.* "$APP/lib/"
 cp /usr/local/lib/libwgpu_native.so "$APP/lib/"
-patchelf --set-rpath '$ORIGIN/../lib' "$APP"/bin/bloodym{,-gui}
+patchelf --set-rpath '$ORIGIN/../lib' "$APP"/bin/vein{,-gui}
 find "$APP/lib" -type f -exec patchelf --set-rpath '$ORIGIN' {} +
 
 cp -R assets/{fonts,solver,licenses} "$APP/assets/"
-ln -s ../lib/bloodym/bin/bloodym ../lib/bloodym/bin/bloodym-gui "$STAGE/usr/bin/"
-install -Dm 644 linux/bloodym.desktop -t "$SHARE/applications"
-install -Dm 644 linux/bloodym.png -t "$SHARE/icons/hicolor/512x512/apps"
-install -Dm 644 LICENSE THIRD-PARTY.md linux/wgpu-native-LICENSE.txt "$FFMPEG/FFmpeg-LGPL.txt" -t "$SHARE/doc/bloodym"
+ln -s ../lib/vein/bin/vein ../lib/vein/bin/vein-gui "$STAGE/usr/bin/"
+install -Dm 644 linux/vein.desktop -t "$SHARE/applications"
+install -Dm 644 linux/vein.png -t "$SHARE/icons/hicolor/512x512/apps"
+install -Dm 644 LICENSE THIRD-PARTY.md linux/wgpu-native-LICENSE.txt "$FFMPEG/FFmpeg-LGPL.txt" -t "$SHARE/doc/vein"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/debian"
-echo "Source: bloodym" >"$work/debian/control"
-libs="$(cd "$work" && dpkg-shlibdeps -O --ignore-missing-info -l"$OLDPWD/$APP/lib" "$OLDPWD/$APP"/bin/bloodym{,-gui} "$OLDPWD/$APP"/lib/*.so*)"
+echo "Source: vein" >"$work/debian/control"
+libs="$(cd "$work" && dpkg-shlibdeps -O --ignore-missing-info -l"$OLDPWD/$APP/lib" "$OLDPWD/$APP"/bin/vein{,-gui} "$OLDPWD/$APP"/lib/*.so*)"
 [[ "$libs" != *libav* ]] || fail "the app links the system's FFmpeg: link out/ffmpeg into /usr/local first"
 
 cat >"$STAGE/DEBIAN/control" <<CONTROL
-Package: bloodym
+Package: vein
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: Gustavo Quadri <87215048+gusquadri@users.noreply.github.com>
+Maintainer: lucasew <lucasew@users.noreply.github.com>
 Section: sound
 Priority: optional
-Homepage: https://github.com/gusquadri/bloodym
+Homepage: https://github.com/lucasew/vein-of-sound
 Depends: ${libs#shlibs:Depends=}, libvulkan1, ca-certificates, $HELPERS
 Recommends: mesa-vulkan-drivers, gnome-keyring, fonts-noto-cjk
 Description: YouTube Music without the browser

@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn nav_item(mut v: tui.View<core.Msg>, label: str, key_hint: str, active: bool, compact: bool) {
     let bg = if active { c_selected() } else { c_side() }
@@ -20,7 +20,7 @@ priv fn draw_brand(mut v: tui.View<core.Msg>, compact: bool) {
     v.row(tui.Box { width: .Fill, height: .Fixed { cells: 2 }, padding: tui.Insets { left: 1, top: 1 } }) { mut v =>
         v.text("◆", tui.TextOptions { foreground: c_blood(), bold: true })
         if !compact {
-            v.text(" Bloodym", tui.TextOptions { foreground: c_text(), bold: true })
+            v.text(" Vein of Sound", tui.TextOptions { foreground: c_text(), bold: true })
         }
     }
 }

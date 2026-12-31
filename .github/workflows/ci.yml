@@ -22,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the dev container
-        run: docker build -t bloodym-dev .devcontainer
+        run: docker build -t vein-dev .devcontainer
       - name: Run the quality gate
         run: |
-          docker run --rm --user root -e HOME=/home/ubuntu -v "$PWD:/work" -w /work bloodym-dev \
+          docker run --rm --user root -e HOME=/home/ubuntu -v "$PWD:/work" -w /work vein-dev \
             bash -c 'git config --global --add safe.directory /work && blood pkg fetch && scripts/quality --all'
 
   mac:

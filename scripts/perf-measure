@@ -11,17 +11,17 @@ RSS_RE = re.compile(r"Maximum resident set size \(kbytes\):\s*(\d+)")
 
 
 def ensure_binary():
-    out = Path("out/bloodym")
+    out = Path("out/vein")
     if out.exists():
         return
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["blood", "build", "bloodym.main", "--opt", "3", "-o", str(out)], check=True)
+    subprocess.run(["blood", "build", "vein.main", "--opt", "3", "-o", str(out)], check=True)
 
 
 def run_timed(args):
     start = time.perf_counter()
     proc = subprocess.run(
-        ["/usr/bin/time", "-v", "./out/bloodym", *args],
+        ["/usr/bin/time", "-v", "./out/vein", *args],
         capture_output=True,
         text=True,
         check=True,
@@ -48,7 +48,7 @@ def measure_load(runs):
 
 def measure_growth():
     proc = subprocess.run(
-        ["./out/bloodym", "--growth", "fixtures", "100"],
+        ["./out/vein", "--growth", "fixtures", "100"],
         capture_output=True,
         text=True,
         check=True,

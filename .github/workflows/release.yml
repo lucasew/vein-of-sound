@@ -2,7 +2,13 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build (defaults to the selected ref)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -11,85 +17,145 @@ env:
   BLOOD_VERSION: 0.0.28
 
 jobs:
-  mac:
+  macos:
     runs-on: macos-26
     environment: release
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Blood
-        run: |
-          curl -fsSL "https://github.com/anomalyco/blood/raw/v$BLOOD_VERSION/tools/install/install.sh" | sh -s -- --version "$BLOOD_VERSION"
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - run: blood pkg fetch
-      - name: Build FFmpeg and put it where Homebrew would
-        run: |
-          scripts/ffmpeg
-          ln -sfn "$PWD"/out/ffmpeg/include/* /opt/homebrew/include/
-          ln -sfn "$PWD"/out/ffmpeg/lib/lib* /opt/homebrew/lib/
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            out/ffmpeg-macos
+            packages/audio/macdeps
+          key: ffmpeg-macos-${{ runner.arch }}-${{ hashFiles('scripts/ffmpeg-macos') }}
       - name: Load the signing certificate and the notary key
-        env:
-          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+        if: env.MACOS_CERTIFICATE != ''
         run: |
           umask 077
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -hex 24)"
-          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
           rm "$RUNNER_TEMP/certificate.p12"
           echo "NOTARY_KEY=$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8" >> "$GITHUB_ENV"
-      - name: Build, sign and notarize
+      - name: Build the DMG
         env:
-          CODESIGN_IDENTITY: Developer ID Application
-          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
-        run: VERSION="${GITHUB_REF_NAME#v}" scripts/package-macos
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [ -n "$MACOS_CERTIFICATE" ]; then
+            export CODESIGN_IDENTITY="Developer ID Application"
+          else
+            export CODESIGN_IDENTITY="-"
+          fi
+          export MACOS_SDK="$(xcrun --show-sdk-path)"
+          version="${TAG#v}"
+          VERSION="$version" bash scripts/package-dmg.sh
+          mkdir -p release
+          cp "artifacts/Vein-of-Sound-$version.dmg" release/Vein-of-Sound.dmg
+      - name: Upload the DMG
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dmg
+          path: release/Vein-of-Sound.dmg
+          retention-days: 1
       - name: Remove the signing files
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/certificate.p12"
-      - name: Draft the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd out
-          shasum -a 256 Bloodym.dmg > Bloodym.dmg.sha256
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --draft --title "Bloodym ${GITHUB_REF_NAME#v}" --verify-tag --generate-notes
-          [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true ]
-          gh release upload "$GITHUB_REF_NAME" Bloodym.dmg Bloodym.dmg.sha256 ffmpeg/ffmpeg-*.tar.xz --clobber
 
   linux:
-    needs: mac
     strategy:
       matrix:
-        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - machine: ubuntu-24.04
+            arch: amd64
+          - machine: ubuntu-24.04-arm
+            arch: arm64
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
       - name: Build the dev container
-        run: docker build -t bloodym-dev .devcontainer
+        run: docker build -t vein-dev .devcontainer
       - name: Build the package with our own FFmpeg
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          docker run --rm --user root -e HOME=/home/ubuntu -e VERSION="${GITHUB_REF_NAME#v}" -v "$PWD:/work" -w /work bloodym-dev \
+          version="${TAG#v}"
+          docker run --rm --user root -e HOME=/home/ubuntu -e VERSION="$version" -v "$PWD:/work" -w /work vein-dev \
             bash -ec 'blood pkg fetch
               scripts/ffmpeg
               ln -sfn "$PWD"/out/ffmpeg/include/* /usr/local/include/
               ln -sfn "$PWD"/out/ffmpeg/lib/lib* /usr/local/lib/
               scripts/package-linux'
-      - name: Add it to the draft
+          mkdir -p release
+          cp "out/Vein-of-Sound-$ARCH.deb" "release/Vein-of-Sound-$ARCH.deb"
+          if [ "$ARCH" = amd64 ]; then
+            cp out/ffmpeg/ffmpeg-*.tar.xz release/
+          fi
+      - name: Upload the package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: deb-${{ matrix.arch }}
+          path: release/Vein-of-Sound-${{ matrix.arch }}.deb
+          retention-days: 1
+      - name: Upload the FFmpeg source
+        if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ffmpeg-source
+          path: release/ffmpeg-*.tar.xz
+          retention-days: 1
+
+  publish:
+    runs-on: ubuntu-24.04
+    needs: [macos, linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: dmg
+          path: release
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: deb-amd64
+          path: release
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: deb-arm64
+          path: release
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ffmpeg-source
+          path: release
+      - name: Publish with GoReleaser
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true ]
-          gh release upload "$GITHUB_REF_NAME" out/Bloodym-*.deb --clobber
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: goreleaser release --clean

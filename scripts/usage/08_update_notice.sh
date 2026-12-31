@@ -5,15 +5,15 @@ cd "$(dirname "$0")/../.."
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/bin"
-sed "s|^FEED = .*|FEED = \"file://$dir/latest.json\"|" linux/bloodym-update >"$dir/bin/bloodym-update"
-chmod +x "$dir/bin/bloodym-update"
+sed "s|^FEED = .*|FEED = \"file://$dir/latest.json\"|" linux/vein-update >"$dir/bin/vein-update"
+chmod +x "$dir/bin/vein-update"
 echo 1.0.9 >"$dir/version"
 
-both='{"name":"Bloodym-amd64.deb"},{"name":"Bloodym-arm64.deb"}'
+both='{"name":"Vein-of-Sound-amd64.deb"},{"name":"Vein-of-Sound-arm64.deb"}'
 announce() { printf '{"tag_name":"%s","assets":[%s]}' "$1" "$2" >"$dir/latest.json"; }
 expect() {
   local got
-  got="$("$dir/bin/bloodym-update" check 2>"$dir/why" || true)"
+  got="$("$dir/bin/vein-update" check 2>"$dir/why" || true)"
   [ "$got" = "$1" ] || { echo "$2: said '$got', not '$1'"; exit 1; }
   [ -n "$got" ] || [ "$(wc -l <"$dir/why")" = 1 ] || { echo "$2: not refused in one line"; exit 1; }
 }
@@ -27,7 +27,7 @@ announce v1.0.9 "$both"
 expect none "same version"
 announce v1.0.3 "$both"
 expect none "older version"
-announce v1.0.10 '{"name":"Bloodym.dmg"}'
+announce v1.0.10 '{"name":"Vein-of-Sound.dmg"}'
 expect none "a release without a package"
 announce 'v1.0.10 x' "$both"
 expect "" "odd version"
@@ -40,8 +40,8 @@ expect "" "own version unknown"
 printf '#!/bin/sh\necho "$1" >"%s/opened"\nexec sleep 8\n' "$dir" >"$dir/bin/xdg-open"
 chmod +x "$dir/bin/xdg-open"
 start=$SECONDS
-[ -z "$(PATH="$dir/bin:$PATH" "$dir/bin/bloodym-update" page)" ]
+[ -z "$(PATH="$dir/bin:$PATH" "$dir/bin/vein-update" page)" ]
 [ $((SECONDS - start)) -lt 5 ] || { echo "page: waited for the browser"; exit 1; }
 for _ in $(seq 50); do [ -s "$dir/opened" ] && break; sleep 0.1; done
-[ "$(cat "$dir/opened")" = https://github.com/gusquadri/bloodym/releases/latest ]
+[ "$(cat "$dir/opened")" = https://github.com/lucasew/vein-of-sound/releases/latest ]
 echo "checked linux update notice: versions, missing packages, broken feeds and the release page"

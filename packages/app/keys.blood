@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn drop_last(s: str) -> str {
     if s.is_empty() { "" } else { s[0..std.text.prev_grapheme(s, s.len())].clone() }

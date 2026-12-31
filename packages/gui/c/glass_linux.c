@@ -59,7 +59,7 @@ static void init_atoms(GlassX11 *g) {
     g->net_wm_state = intern_atom(g->conn, "_NET_WM_STATE");
     g->net_wm_state_hidden = intern_atom(g->conn, "_NET_WM_STATE_HIDDEN");
     g->net_client_list = intern_atom(g->conn, "_NET_CLIENT_LIST");
-    g->ping = intern_atom(g->conn, "_BLOODYM_GLASS_PING");
+    g->ping = intern_atom(g->conn, "_VEIN_GLASS_PING");
 }
 
 static bool prop_u32(xcb_connection_t *conn, xcb_window_t win, xcb_atom_t prop, xcb_atom_t type, uint32_t *out) {

@@ -1,4 +1,4 @@
-module github.com/gusquadri/bloodym/packaging/dmg
+module github.com/lucasew/vein-of-sound/packaging/dmg
 
 go 1.26.0
 

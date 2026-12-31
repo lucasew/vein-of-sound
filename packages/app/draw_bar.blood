@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn draw_vein(mut v: tui.View<core.Msg>, s: core.State) {
     v.progress(tui.ProgressOptions {

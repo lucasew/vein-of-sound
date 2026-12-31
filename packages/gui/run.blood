@@ -227,7 +227,7 @@ priv fn window_loop(mut s: State, l: Lines, launch: Launch) -> u8 needs { ui.Win
             mut s,
             { _s, mut sh =>
                 let size = ui.Size.new(1280.0, 820.0)
-                sh.window_with(ui.app.MAIN, "Bloodym", ui.app.WindowSpec { kind: .Standard { initial_size: size, min: .Some(ui.Size.new(560.0, 480.0)) }, capacity: 1024 })
+                sh.window_with(ui.app.MAIN, "Vein of Sound", ui.app.WindowSpec { kind: .Standard { initial_size: size, min: .Some(ui.Size.new(560.0, 480.0)) }, capacity: 1024 })
                 sh.on_change { i => .Resized { w: i.w, h: i.h, scale: i.scale } }
                 sh.fd(l.wake.read, .Pump)
             },

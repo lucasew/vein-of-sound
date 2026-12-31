@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 test "renders layout, vein bar, and palette" {
     provide { std.sys.Host } {
@@ -7,7 +7,7 @@ test "renders layout, vein bar, and palette" {
         core.on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms: 60_000, dur_ms: 430_000 })
         let app = tui.TestApp.new<core.Msg>(120, 36)
         let _ = app.draw { mut v => draw_app(s, mut v) }
-        assert app.contains("Bloodym")
+        assert app.contains("Vein of Sound")
         assert app.contains("Paper Lanterns")
         assert app.contains("QUEUE")
         assert app.contains("1:00 / 7:10")
@@ -39,7 +39,7 @@ test "renders cleanly on narrow terminal without drawer" {
         let s = seed_demo_state("fixtures")
         let app = tui.TestApp.new<core.Msg>(80, 24)
         let _ = app.draw { mut v => draw_app(s, mut v) }
-        assert app.contains("Bloodym")
+        assert app.contains("Vein of Sound")
         assert app.contains("Paper Lanterns")
     }
 }

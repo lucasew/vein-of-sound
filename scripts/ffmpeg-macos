@@ -9,7 +9,11 @@ cd "$root"
 
 VERSION=9.1
 SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
-SDK="${MACOS_SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/rterm/MacOSX14.5.sdk}"
+SDK="${MACOS_SDK:-}"
+if [[ -z "$SDK" ]] && command -v xcrun >/dev/null 2>&1; then
+  SDK="$(xcrun --show-sdk-path 2>/dev/null || true)"
+fi
+SDK="${SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/rterm/MacOSX14.5.sdk}"
 ZIG="${ZIG_REAL:-$(command -v zig || true)}"
 MAKE="${MAKE:-$(command -v gmake || command -v make || true)}"
 NM_BIN="${NM:-$(command -v llvm-nm || command -v nm || true)}"
@@ -60,10 +64,18 @@ extra=()
 if [ "\$link" = 1 ] && [ "\$fw" = 1 ]; then extra=(-Wl,-undefined,dynamic_lookup); fi
 exec "$ZIG" cc -target aarch64-macos.15.0 -isysroot "$SDK" -I "$SDK/usr/include" -F "$SDK/System/Library/Frameworks" -iframework "$SDK/System/Library/Frameworks" "\${extra[@]}" "\${args[@]}"
 EOF
-cat >"$work/hostcc.sh" <<EOF
+if [[ "$(uname -s)" = Darwin ]]; then
+  host_cc="$(command -v clang)"
+  cat >"$work/hostcc.sh" <<EOF
+#!/usr/bin/env bash
+exec "$host_cc" "\$@"
+EOF
+else
+  cat >"$work/hostcc.sh" <<EOF
 #!/usr/bin/env bash
 exec "$ZIG" cc -target x86_64-linux-gnu "\$@"
 EOF
+fi
 cat >"$work/ar.sh" <<EOF
 #!/usr/bin/env bash
 exec "$ZIG" ar "\$@"

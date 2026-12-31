@@ -1,12 +1,12 @@
 namespace gui
 
 priv fn exe_dir() -> str needs { std.sys.Process } {
-    let exe = (try std.sys.Process.self_path()).ok() ?? "bloodym-gui"
+    let exe = (try std.sys.Process.self_path()).ok() ?? "vein-gui"
     std.path.parent(exe) ?? "."
 }
 
 priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    if std.sys.Env.var("BLOODYM_FONTS") is .Some(dir) { return dir }
+    if std.sys.Env.var("VEIN_FONTS") is .Some(dir) { return dir }
     let home = exe_dir()
     for dir in ["$home/../Resources/fonts", "assets/fonts"] {
         if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
@@ -20,15 +20,15 @@ priv fn helper_path(name: str) -> str needs { std.sys.Fs, std.sys.Process } {
 }
 
 priv fn config_dir() -> str needs { std.sys.Env } {
-    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() { return "$xdg/bloodym" }
-    "${std.sys.Env.var("HOME") ?? "/tmp"}/.config/bloodym"
+    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() { return "$xdg/vein" }
+    "${std.sys.Env.var("HOME") ?? "/tmp"}/.config/vein"
 }
 
 priv fn cache_dir() -> str needs { std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
     if home.is_empty() { return "" }
-    if on_mac() { return "$home/Library/Caches/bloodym" }
-    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/bloodym"
+    if on_mac() { return "$home/Library/Caches/vein" }
+    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/vein"
 }
 
 priv const DNS_TTL_NS: u64 = 300_000_000_000
@@ -38,8 +38,8 @@ priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, s
     let dir = config_dir()
     let s = State { core: core.State.load_dir(dir) }
     s.core.drawer = .Hidden
-    let helper = helper_path("bloodym-signin")
-    let updater = helper_path("bloodym-update")
+    let helper = helper_path("vein-signin")
+    let updater = helper_path("vein-update")
     if !updater.is_empty() { s.update = .Idle }
     let cache = cache_dir()
     if helper.is_empty() { reload(mut s) } else { greet(mut s) }
@@ -49,7 +49,7 @@ priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, s
         fonts: font_dir(),
         save: dir,
         helper,
-        unlocker: helper_path("bloodym-unlock"),
+        unlocker: helper_path("vein-unlock"),
         updater,
         cache: if cache.is_empty() { "" } else { "$cache/covers" },
         player: if cache.is_empty() { "" } else { "$cache/player" },
@@ -68,7 +68,7 @@ priv fn shoot_all(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Env, std.
 }
 
 priv fn usage() -> u8 needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("usage: bloodym-gui [--demo [fixtures]] [--shot [out_dir] [name..]]")
+    std.sys.Stdio.eprintln("usage: vein-gui [--demo [fixtures]] [--shot [out_dir] [name..]]")
     1
 }
 

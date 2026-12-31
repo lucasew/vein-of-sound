@@ -156,6 +156,9 @@ EOF
 chmod +x "$prefix/bin/blood-cc"
 
 src="$cache/bloody-apps-src-$commit"
+if [[ -f "$src/package.blood" ]] && ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+  rm -rf "$src"
+fi
 if [[ ! -f "$src/package.blood" ]]; then
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloody-apps.XXXXXX")"
   tarball="$tmp/src.tar.gz"
@@ -179,7 +182,7 @@ if [[ ! -f "$src/package.blood" ]]; then
   mv "$tmp" "$src"
 fi
 
-# Keep every package.lock ref pin: Bloodym is a workspace, so stripping transitive
+# Keep every package.lock ref pin: Vein of Sound is a workspace, so stripping transitive
 # refs makes Blood reject the staged lock when it checks workspace members.
 perl -0pi -e 's/if raw\.len\(\) > 0 && !raw\.contains\("examples_shared"\) \{/if raw.len() > 0 && raw.contains("examples_shared") {/g' "$src/src/build.blood"
 if ! grep -Fq 'raw.contains("examples_shared") {' "$src/src/build.blood"; then
@@ -187,24 +190,19 @@ if ! grep -Fq 'raw.contains("examples_shared") {' "$src/src/build.blood"; then
   exit 1
 fi
 
-# The pure-Blood macOS host only kept eight uploaded images. Bloodym needs
-# dozens of raster icons plus covers at once, and the GUI caches a failed
-# upload as "no image", so raise the fixed slot table before building the CLI.
-perl -0pi -e '
-  s/const MAC_IMG_SLOTS: u64 = 8u64/const MAC_IMG_SLOTS: u64 = 256u64/;
-  s/\[ImageSlot; 8\]/[ImageSlot; 256]/g;
-  s/while i < 8u64 \{/while i < 256u64 {/g;
-  s/cmalloc\(1024u64\)\n    let sp: std\.ffi\.MutPtr<HostState>/cmalloc(16384u64)\n    let sp: std.ffi.MutPtr<HostState>/;
-' "$src/src/mac_ffi.blood"
-slots="$(perl -e 'print join(", ", ("slot0") x 256)')"
-perl -0pi -e "s/images: \\[slot0(?:, slot0){7}\\]/images: [$slots]/" "$src/src/mac_ffi.blood"
-if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood"; then
-  echo "prepare-bloody-cc: failed to patch mac image slots" >&2
+# Patch the pure-Blood macOS host: expand the uploaded-image slot table and
+# cache each upload as a BGRA CGImage in DeviceRGB, avoiding a full-frame
+# Display P3 color conversion on every presentation.
+if ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+  patch -p1 -d "$src" --batch < "$root/scripts/bloody-apps-mac-host.patch"
+fi
+if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood" || ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+  echo "prepare-bloody-cc: failed to patch mac host" >&2
   exit 1
 fi
 
 cli="$prefix/bin/bloody-apps"
-cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256"
+cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256|mac_cg_cache=1"
 if [[ ! -x "$cli" || "$(cat "$prefix/bloody-apps.stamp" 2>/dev/null || true)" != "$cli_stamp" ]]; then
   tmpcli="$prefix/bin/bloody-apps.tmp"
   rm -f "$tmpcli"

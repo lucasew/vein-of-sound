@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleDisplayName</key><string>Bloodym</string>
-    <key>CFBundleExecutable</key><string>bloodym-gui</string>
-    <key>CFBundleIconFile</key><string>bloodym</string>
-    <key>CFBundleIdentifier</key><string>io.github.gusquadri.bloodym</string>
+    <key>CFBundleDisplayName</key><string>Vein of Sound</string>
+    <key>CFBundleExecutable</key><string>vein-gui</string>
+    <key>CFBundleIconFile</key><string>vein</string>
+    <key>CFBundleIdentifier</key><string>io.github.lucasew.vein-of-sound</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>Bloodym</string>
+    <key>CFBundleName</key><string>Vein of Sound</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0.0</string>
     <key>CFBundleVersion</key><string>1</string>

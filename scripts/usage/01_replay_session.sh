@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 mkdir -p out
-if [ ! -x out/bloodym ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/bloodym 2>/dev/null)" ]; then
-  blood build bloodym.main --opt 3 -o out/bloodym >/dev/null
+if [ ! -x out/vein ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/vein 2>/dev/null)" ]; then
+  blood build vein.main --opt 3 -o out/vein >/dev/null
 fi
 
-json="$(./out/bloodym --replay fixtures)"
+json="$(./out/vein --replay fixtures)"
 python3 - "$json" <<'PY'
 import json, sys
 

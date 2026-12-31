@@ -1,4 +1,4 @@
-// Command bloodym-dmg assembles Bloodym.app from one or two Mach-O slices and
+// Command vein-dmg assembles Vein of Sound.app from one or two Mach-O slices and
 // builds the styled installer DMG. It runs on Linux, macOS, and Windows: the
 // HFS+ volume, the UDIF container, and the Finder .DS_Store are written in Go.
 package main
@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/leaanthony/dmg/dmg"
-	"github.com/leaanthony/dmg/icns"
 )
 
 const (
@@ -48,6 +47,9 @@ type config struct {
 	Resources  string
 	MacOSDir   string
 	Frameworks string
+	// Entitlements is the optional macOS entitlements plist for the app and
+	// JIT-enabled unlock helper.
+	Entitlements string
 	// AllowNonMachO accepts a single non-Mach-O executable. Only the packaging
 	// smoke test uses it.
 	AllowNonMachO bool
@@ -62,22 +64,23 @@ func main() {
 	flag.StringVar(&cfg.Stage, "stage", "build/dmg", "staging directory")
 	flag.StringVar(&cfg.Plist, "plist", "packaging/Info.plist", "Info.plist template")
 	flag.StringVar(&cfg.Icon, "icon", "packaging/icon.png", "source app icon")
-	flag.StringVar(&cfg.AppName, "app-name", "Bloodym", "app bundle name")
-	flag.StringVar(&cfg.ExeName, "exe-name", "Bloodym", "executable name inside Contents/MacOS")
-	flag.StringVar(&cfg.VolumeName, "volume-name", "Bloodym", "mounted volume name")
+	flag.StringVar(&cfg.AppName, "app-name", "Vein of Sound", "app bundle name")
+	flag.StringVar(&cfg.ExeName, "exe-name", "vein", "executable name inside Contents/MacOS")
+	flag.StringVar(&cfg.VolumeName, "volume-name", "Vein of Sound", "mounted volume name")
 	flag.StringVar(&cfg.Resources, "resources", "", "directory copied into Contents/Resources")
 	flag.StringVar(&cfg.MacOSDir, "macos-dir", "", "directory copied into Contents/MacOS")
 	flag.StringVar(&cfg.Frameworks, "frameworks", "", "directory copied into Contents/Frameworks")
+	flag.StringVar(&cfg.Entitlements, "entitlements", "", "macOS entitlements plist")
 	flag.BoolVar(&cfg.AllowNonMachO, "allow-non-macho", false, "accept a non-Mach-O executable (smoke test only)")
 	flag.Parse()
 
 	app, err := build(cfg)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "bloodym-dmg:", err)
+		fmt.Fprintln(os.Stderr, "vein-dmg:", err)
 		os.Exit(1)
 	}
-	fmt.Println("bloodym-dmg: app", app)
-	fmt.Println("bloodym-dmg: dmg", cfg.Output)
+	fmt.Println("vein-dmg: app", app)
+	fmt.Println("vein-dmg: dmg", cfg.Output)
 }
 
 // build writes the app bundle and the DMG, and returns the bundle path.
@@ -154,8 +157,11 @@ func build(cfg config) (string, error) {
 	}
 
 	appIcon := filepath.Join(resources, "AppIcon.icns")
-	if err := icns.EncodeFile(appIcon, cfg.Icon); err != nil {
+	if err := encodeICNS(appIcon, cfg.Icon); err != nil {
 		return "", fmt.Errorf("encode icns: %w", err)
+	}
+	if err := signBundle(cfg, app); err != nil {
+		return "", fmt.Errorf("sign app: %w", err)
 	}
 
 	background := filepath.Join(cfg.Stage, "background.png")
@@ -182,6 +188,9 @@ func build(cfg config) (string, error) {
 	})
 	if err != nil {
 		return "", fmt.Errorf("build dmg: %w", err)
+	}
+	if err := signAndNotarizeDMG(cfg, cfg.Output); err != nil {
+		return "", fmt.Errorf("sign dmg: %w", err)
 	}
 	return app, nil
 }

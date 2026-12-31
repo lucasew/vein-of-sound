@@ -1,4 +1,4 @@
-namespace bloodym
+namespace vein
 
 priv fn draw_palette_row(mut v: tui.View<core.Msg>, h: core.Hit, selected: bool) {
     let bg = if selected { c_selected() } else { c_raised() }

@@ -1,12 +1,8 @@
-# Bloodym
+# Vein of Sound
 
 **YouTube Music without the browser.** A fast native player for Mac and Linux, with a desktop window, a terminal interface and its own audio engine.
 
-[![Watch the Bloodym launch video](docs/images/video.jpg)](https://github.com/gusquadri/bloodym/releases/download/v1.0.0/bloodym-launch.mp4)
-
-[Watch the launch video](https://github.com/gusquadri/bloodym/releases/download/v1.0.0/bloodym-launch.mp4): 44 seconds, with sound.
-
-![Bloodym's home page](docs/images/home.png)
+![Vein of Sound's home page](docs/images/home.png)
 
 - **Fast.** The app opens and draws its home page in about 0.1 seconds, and a skip silences the old song at once.
 - **An audio engine that keeps playing.** It rides out dropped connections and lost speakers, and carries on from where you last heard it.
@@ -38,7 +34,7 @@ The test uses local samples and a simulated sound device, so YouTube's response 
 
 ## The audio engine
 
-Bloodym does not hand playback to a browser or a media player. Its engine is under 2,000 lines of C: FFmpeg decodes, and everything around it is written for streaming music.
+Vein of Sound does not hand playback to a browser or a media player. Its engine is under 2,000 lines of C: FFmpeg decodes, and everything around it is written for streaming music.
 
 - **Plays early, then reads ahead.** Sound starts while the song is still arriving. After that it keeps up to 2 MB ready, about a minute at Premium's 256 kbps.
 - **Looks up the next song early**, so its address is ready when this one ends.
@@ -51,32 +47,33 @@ It plays straight to AudioToolbox on the Mac and PulseAudio or PipeWire on Linux
 
 ## Install
 
-**Mac** (Apple Silicon, macOS 15 or later): download `Bloodym.dmg` from the [latest release](https://github.com/gusquadri/bloodym/releases/latest), open it and drag Bloodym to Applications.
+**Mac** (Apple Silicon, macOS 15 or later): download `Vein-of-Sound.dmg` from the [latest release](https://github.com/lucasew/vein-of-sound/releases/latest), open it and drag Vein of Sound to Applications.
 
 The Mac app updates itself. It asks GitHub for a newer version when it opens and every hour after that, and a button above your account downloads it and restarts the app when you say so. It installs only versions signed by the same developer. The request says nothing about you or your music.
 
-**Linux** (Ubuntu 24.04 or later, Debian 13 or later): download the file for your processor from the [latest release](https://github.com/gusquadri/bloodym/releases/latest), `Bloodym-amd64.deb` for Intel and AMD with AVX2 or `Bloodym-arm64.deb` for Armv8.2 with dot product, such as a Raspberry Pi 5. Then install it:
+**Linux** (Ubuntu 24.04 or later, Debian 13 or later): download the file for your processor from the [latest release](https://github.com/lucasew/vein-of-sound/releases/latest), `Vein-of-Sound-amd64.deb` for Intel and AMD with AVX2 or `Vein-of-Sound-arm64.deb` for Armv8.2 with dot product, such as a Raspberry Pi 5. Then install it:
 
 ```sh
-sudo apt install ./Bloodym-*.deb
+sudo apt install ./Vein-of-Sound-*.deb
 ```
 
-Bloodym is then in your applications menu, and `bloodym` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Bloodym. On other systems, build it from source as described below.
+Vein of Sound is then in your applications menu, and `vein` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Vein of Sound. On other systems, build it from source as described below.
 
 ## Build from source
 
-Bloodym is written in [Blood](https://blood-lang.org) `0.0.28`.
+Vein of Sound is written in [Blood](https://blood-lang.org) `0.0.28`.
 
 ### Mac
 
-Install Blood, the Xcode Command Line Tools and FFmpeg (`brew install ffmpeg`), then:
+Install Blood, the Xcode Command Line Tools, zig and Go, then:
 
 ```sh
-blood build gui.main --opt 3 -o out/bloodym-gui && ./out/bloodym-gui
-blood build bloodym.main --opt 3 -o out/bloodym && ./out/bloodym
+scripts/ffmpeg-macos
+blood build gui.main --opt 3 -o out/vein-gui && ./out/vein-gui
+blood build vein.main --opt 3 -o out/vein && ./out/vein
 ```
 
-The first line is the desktop app, the second the terminal one. Signing in needs the packaged app: `scripts/package-macos` builds it as `out/Bloodym.dmg`.
+The first line is the desktop app, the second the terminal one. Signing in needs the packaged app: `scripts/package-dmg.sh` builds `artifacts/Vein-of-Sound-<version>.dmg` (set `VERSION` when not on a tag).
 
 ### Linux
 
@@ -84,29 +81,29 @@ The dev container has everything needed:
 
 ```sh
 devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . blood build gui.main --opt 3 -o out/bloodym-gui
-devcontainer exec --workspace-folder . ./out/bloodym-gui
+devcontainer exec --workspace-folder . blood build gui.main --opt 3 -o out/vein-gui
+devcontainer exec --workspace-folder . ./out/vein-gui
 ```
 
-Use `bloodym.main` and `out/bloodym` for the terminal version.
+Use `vein.main` and `out/vein` for the terminal version.
 
-Signing in needs `bloodym-signin` next to the desktop app, and a desktop session with a keyring, so run the app outside the container. Premium's 256 kbps streams need `bloodym-unlock` next to it too:
+Signing in needs `vein-signin` next to the desktop app, and a desktop session with a keyring, so run the app outside the container. Premium's 256 kbps streams need `vein-unlock` next to it too:
 
 ```sh
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-secret-1
-install -m 755 linux/bloodym-signin linux/bloodym-unlock out/
-./out/bloodym-gui
+install -m 755 linux/vein-signin linux/vein-unlock out/
+./out/vein-gui
 ```
 
-The package names are for Ubuntu and Debian. The session is kept in your keyring. Without `bloodym-signin` the app opens as a guest.
+The package names are for Ubuntu and Debian. The session is kept in your keyring. Without `vein-signin` the app opens as a guest.
 
-If [yt-dlp](https://github.com/yt-dlp/yt-dlp) is installed, Bloodym falls back to it for songs it cannot open itself.
+If [yt-dlp](https://github.com/yt-dlp/yt-dlp) is installed, Vein of Sound falls back to it for songs it cannot open itself.
 
 On x86-64, `scripts/package-linux` builds the `.deb` for x86-64-v2, so that it also runs on processors without AVX2; set `BLOOD_CPU=x86-64-v3` to build it for newer ones only.
 
 ### Try it offline
 
-`--demo fixtures` opens either interface with sample data. `./out/bloodym --search "clair de lune"` prints search results and exits.
+`--demo fixtures` opens either interface with sample data. `./out/vein --search "clair de lune"` prints search results and exits.
 
 ## Keys
 
@@ -154,7 +151,7 @@ scripts/quality
 blood test
 ```
 
-`scripts/test-macos` tests the Mac helpers, `scripts/perf` measures speed, and `scripts/live-check` searches YouTube Music and plays a few seconds of a real song without sound. `./out/bloodym-gui --shot out/shots` saves pictures of the main screens.
+`scripts/test-macos` tests the Mac helpers, `scripts/perf` measures speed, and `scripts/live-check` searches YouTube Music and plays a few seconds of a real song without sound. `./out/vein-gui --shot out/shots` saves pictures of the main screens.
 
 - [Architecture](docs/architecture.md): how the packages fit together
 - [Releasing](docs/releasing.md): how a signed Mac release is made
@@ -165,4 +162,4 @@ blood test
 
 ## Not affiliated with YouTube
 
-Bloodym is an independent project. It is not made, endorsed or supported by YouTube or Google, and YouTube Music is a trademark of Google LLC. It uses YouTube's private interfaces, which can change or stop working at any time.
+Vein of Sound is an independent project. It is not made, endorsed or supported by YouTube or Google, and YouTube Music is a trademark of Google LLC. It uses YouTube's private interfaces, which can change or stop working at any time.

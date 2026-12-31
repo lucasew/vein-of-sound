@@ -112,7 +112,7 @@ pub fn Lock.jam(mut l: Lock) needs { std.sys.Fs } {
 pub fn Lock.turned(mut l: Lock) { l.strikes = 0 }
 
 priv fn uses_native_unlock(helper: str) -> bool {
-    helper == "bloodym-unlock" || helper.ends_with("/bloodym-unlock")
+    helper == "vein-unlock" || helper.ends_with("/vein-unlock")
 }
 
 priv fn unlock_native(script: str, sig: str, pace: str) -> Option<str> needs { JscUnlock } {

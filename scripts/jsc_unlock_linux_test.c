@@ -85,11 +85,11 @@ static void check_refusals(const char *dir) {
     uint8_t out[64];
     assert(bym_jsc_unlock(NULL, "a", "b", out, sizeof(out)) == -1);
     assert(bym_jsc_unlock("", "a", "b", out, sizeof(out)) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "a", "b", out, sizeof(out)) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "\xff\xfe", "b", out, sizeof(out)) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "a", "\xff\xfe", out, sizeof(out)) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "a", "b", out, 4) == -1);
-    assert(bym_jsc_unlock("/nonexistent/bloodym.js", "a", "b", NULL, sizeof(out)) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "a", "b", out, sizeof(out)) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "\xff\xfe", "b", out, sizeof(out)) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "a", "\xff\xfe", out, sizeof(out)) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "a", "b", out, 4) == -1);
+    assert(bym_jsc_unlock("/nonexistent/vein.js", "a", "b", NULL, sizeof(out)) == -1);
     check_bad_scripts(dir);
 }
 

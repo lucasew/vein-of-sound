@@ -1,5 +1,5 @@
-#ifndef BLOODYM_NOW_PLAYING_H
-#define BLOODYM_NOW_PLAYING_H
+#ifndef VEIN_NOW_PLAYING_H
+#define VEIN_NOW_PLAYING_H
 
 #include <stddef.h>
 #include <stdint.h>
