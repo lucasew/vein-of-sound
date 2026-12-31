@@ -52,16 +52,15 @@ fi
 
 resources="$root/build/resources"
 helpers="$root/build/macos"
-frameworks="$root/build/frameworks"
-rm -rf "$resources" "$helpers" "$frameworks"
-mkdir -p "$resources" "$helpers" "$frameworks"
+rm -rf "$resources" "$helpers"
+mkdir -p "$resources" "$helpers"
 cp -a assets/fonts "$resources/fonts"
 cp -a assets/solver "$resources/solver"
 cp -a assets/licenses "$resources/licenses"
-cp LICENSE THIRD-PARTY.md "$resources/"
-if [[ -d "$root/packages/audio/macdeps/lib" ]]; then
-  cp -a "$root/packages/audio/macdeps"/lib/lib*.dylib "$frameworks/"
+if [[ -f "$root/out/ffmpeg-macos/FFmpeg-LGPL.txt" ]]; then
+  cp "$root/out/ffmpeg-macos/FFmpeg-LGPL.txt" "$resources/licenses/FFmpeg-LGPL.txt"
 fi
+cp LICENSE THIRD-PARTY.md "$resources/"
 
 flags=(
   -version "$version"
@@ -74,7 +73,6 @@ flags=(
   -volume-name Bloodym
   -resources "$resources"
   -macos-dir "$helpers"
-  -frameworks "$frameworks"
 )
 [[ "$mode" == "--smoke" ]] && flags+=(-allow-non-macho)
 if [[ "$mode" == "--smoke" ]]; then

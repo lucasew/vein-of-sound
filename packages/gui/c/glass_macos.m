@@ -46,5 +46,7 @@ int bym_glass_seen(void) { return atomic_load(&glass_seen); }
 /* Cross build with the pure-FFI AppKit host: no Metal layer to tune. */
 void bym_glass_settle(void) {}
 
+void bym_glass_keep_title_bar(void) {}
+
 int bym_glass_seen(void) { return 1; }
 #endif
