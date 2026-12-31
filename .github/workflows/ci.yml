@@ -22,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the dev container
-        run: docker build -t vein-dev .devcontainer
+        run: docker build -t vein-of-sound-dev .devcontainer
       - name: Run the quality gate
         run: |
-          docker run --rm --user root -e HOME=/home/ubuntu -v "$PWD:/work" -w /work vein-dev \
+          docker run --rm --user root -e HOME=/home/ubuntu -v "$PWD:/work" -w /work vein-of-sound-dev \
             bash -c 'git config --global --add safe.directory /work && blood pkg fetch && scripts/quality --all'
 
   mac:
@@ -35,17 +35,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: out/ffmpeg
-          key: ffmpeg-${{ runner.arch }}-${{ hashFiles('scripts/ffmpeg') }}
-      - name: Install Blood
-        run: |
-          curl -fsSL "https://github.com/anomalyco/blood/raw/v$BLOOD_VERSION/tools/install/install.sh" | sh -s -- --version "$BLOOD_VERSION"
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          path: |
+            out/ffmpeg-macos
+            packages/audio/macdeps
+          key: ffmpeg-macos-${{ runner.arch }}-${{ hashFiles('scripts/ffmpeg-macos') }}
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
       - run: blood pkg fetch
-      - name: Build FFmpeg and put it where Homebrew would
-        run: |
-          scripts/ffmpeg
-          ln -sfn "$PWD"/out/ffmpeg/include/* /opt/homebrew/include/
-          ln -sfn "$PWD"/out/ffmpeg/lib/lib* /opt/homebrew/lib/
+      - name: Build the static FFmpeg locally
+        run: scripts/ffmpeg-macos
       - run: scripts/test-macos
       - run: blood test

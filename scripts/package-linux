@@ -9,7 +9,7 @@ fail() { echo "package-linux: $1" >&2; exit 1; }
 
 VERSION="${VERSION:-0.0.0}"
 STAGE=out/deb
-APP="$STAGE/usr/lib/vein"
+APP="$STAGE/usr/lib/vein-of-sound"
 SHARE="$STAGE/usr/share"
 ARCH="$(dpkg --print-architecture)"
 [ "$ARCH" != amd64 ] || export BLOOD_CPU="${BLOOD_CPU:-x86-64-v2}"
@@ -22,30 +22,28 @@ scripts/ffmpeg
 rm -rf "$STAGE"
 mkdir -p "$APP"/{bin,lib,assets} "$STAGE"/{DEBIAN,usr/bin}
 
-blood build gui.main --opt 3 -o "$APP/bin/vein-gui"
 blood build vein.main --opt 3 -o "$APP/bin/vein"
-install -m 755 linux/vein-{signin,unlock,update} "$APP/bin/"
 echo "$VERSION" >"$APP/version"
-cp -P "$FFMPEG"/lib/lib*.so.* "$APP/lib/"
 cp /usr/local/lib/libwgpu_native.so "$APP/lib/"
-patchelf --set-rpath '$ORIGIN/../lib' "$APP"/bin/vein{,-gui}
+patchelf --set-rpath '$ORIGIN/../lib' "$APP/bin/vein"
 find "$APP/lib" -type f -exec patchelf --set-rpath '$ORIGIN' {} +
 
 cp -R assets/{fonts,solver,licenses} "$APP/assets/"
-ln -s ../lib/vein/bin/vein ../lib/vein/bin/vein-gui "$STAGE/usr/bin/"
-install -Dm 644 linux/vein.desktop -t "$SHARE/applications"
-install -Dm 644 linux/vein.png -t "$SHARE/icons/hicolor/512x512/apps"
-install -Dm 644 LICENSE THIRD-PARTY.md linux/wgpu-native-LICENSE.txt "$FFMPEG/FFmpeg-LGPL.txt" -t "$SHARE/doc/vein"
+ln -s ../lib/vein-of-sound/bin/vein "$STAGE/usr/bin/vein"
+ln -s ../lib/vein-of-sound/bin/vein "$STAGE/usr/bin/vein-of-sound"
+install -Dm 644 linux/vein-of-sound.desktop -t "$SHARE/applications"
+install -Dm 644 linux/vein-of-sound.png "$SHARE/icons/hicolor/512x512/apps/vein-of-sound.png"
+install -Dm 644 LICENSE THIRD-PARTY.md linux/wgpu-native-LICENSE.txt "$FFMPEG/FFmpeg-LGPL.txt" -t "$SHARE/doc/vein-of-sound"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/debian"
-echo "Source: vein" >"$work/debian/control"
-libs="$(cd "$work" && dpkg-shlibdeps -O --ignore-missing-info -l"$OLDPWD/$APP/lib" "$OLDPWD/$APP"/bin/vein{,-gui} "$OLDPWD/$APP"/lib/*.so*)"
+echo "Source: vein-of-sound" >"$work/debian/control"
+libs="$(cd "$work" && dpkg-shlibdeps -O --ignore-missing-info -l"$OLDPWD/$APP/lib" "$OLDPWD/$APP/bin/vein" "$OLDPWD/$APP"/lib/*.so*)"
 [[ "$libs" != *libav* ]] || fail "the app links the system's FFmpeg: link out/ffmpeg into /usr/local first"
 
 cat >"$STAGE/DEBIAN/control" <<CONTROL
-Package: vein
+Package: vein-of-sound
 Version: $VERSION
 Architecture: $ARCH
 Maintainer: lucasew <lucasew@users.noreply.github.com>

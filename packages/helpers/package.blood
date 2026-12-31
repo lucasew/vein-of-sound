@@ -1,0 +1,17 @@
+Package {
+    name: "helpers"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["vein_*"]
+        linux: Link {
+            c_sources: ["c/helpers_stub.c"]
+            include_dirs: ["c"]
+        }
+        macos: Link {
+            include_dirs: ["c"]
+            libs: ["vein_helpers"]
+            frameworks: ["Cocoa", "WebKit", "Security", "Foundation", "JavaScriptCore"]
+            ld_flags: ["-Lmacdeps"]
+        }
+    }
+}

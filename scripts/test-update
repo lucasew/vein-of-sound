@@ -13,7 +13,8 @@ identity="${CODESIGN_IDENTITY:--}"
 sign=(env "HOME=$owner" codesign --force --sign "$identity")
 if [ "$identity" = - ]; then checks=(-fsanitize=address,undefined); else checks=(); sign+=(--options runtime); fi
 clang "${flags[@]}" -g -fobjc-arc ${checks[@]+"${checks[@]}"} "-DVEIN_FEED=\"file://$dir/site/latest.json\"" \
-  -framework Foundation -framework Security macos/update.m -o "$dir/vein-update"
+  -framework Foundation -framework Security \
+  packages/helpers/c/update_macos.m scripts/helper_update_main.c -o "$dir/vein-update"
 
 fail() { echo "test-update: $1" >&2; exit 1; }
 
@@ -92,7 +93,7 @@ expect install "" "nothing downloaded"
 publish good
 expect fetch "ready 1.0.10" "download"
 expect check "ready 1.0.10" "downloaded already"
-[ -z "$(ls "$HOME/Library/Caches/vein/update" | grep -v '^Vein of Sound.app$')" ] || fail "the download left files behind"
+[ -z "$(ls "$HOME/Library/Caches/vein-of-sound/update" | grep -v '^Vein of Sound.app$')" ] || fail "the download left files behind"
 
 chmod u-w "$dir/here"
 expect check "manual 1.0.10" "a folder that cannot be changed"
@@ -103,5 +104,5 @@ for _ in $(seq 100); do [ -s "$dir/here/opened" ] && break; sleep 0.1; done
 [ "$(cat "$dir/here/opened" 2>/dev/null)" = 1.0.10 ] || fail "the new version did not open"
 codesign --verify --deep --strict "$dir/here/Vein of Sound.app"
 expect check none "after the update"
-[ ! -e "$HOME/Library/Caches/vein/update/Vein of Sound.app" ] || fail "the old version was kept"
+[ ! -e "$HOME/Library/Caches/vein-of-sound/update/Vein of Sound.app" ] || fail "the old version was kept"
 echo "checked updates: versions, checksum, signer, tampering, download, swap and reopening"

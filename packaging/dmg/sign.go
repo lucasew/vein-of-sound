@@ -32,32 +32,6 @@ func signBundle(cfg config, app string) error {
 	if identity != "-" {
 		base = append(base, "--options", "runtime", "--timestamp")
 	}
-	idPrefix := "io.github.lucasew.vein-of-sound"
-	helpers := []struct {
-		name string
-		id   string
-	}{
-		{"vein-signin", idPrefix + ".signin"},
-		{"vein-unlock", idPrefix + ".unlock"},
-		{"vein-update", idPrefix + ".update"},
-	}
-	for _, h := range helpers {
-		path := filepath.Join(app, "Contents", "MacOS", h.name)
-		if _, err := os.Stat(path); err != nil {
-			continue
-		}
-		args := append([]string{}, base...)
-		args = append(args, "--identifier", h.id)
-		if h.name == "vein-unlock" && cfg.Entitlements != "" {
-			if _, err := os.Stat(cfg.Entitlements); err == nil {
-				args = append(args, "--entitlements", cfg.Entitlements)
-			}
-		}
-		args = append(args, path)
-		if err := runTool("codesign", args...); err != nil {
-			return err
-		}
-	}
 	args := append([]string{}, base...)
 	if cfg.Entitlements != "" {
 		if _, err := os.Stat(cfg.Entitlements); err == nil {

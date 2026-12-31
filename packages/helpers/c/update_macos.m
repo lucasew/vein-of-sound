@@ -41,7 +41,7 @@ static NSString *app_path(void) { return home_dir().stringByDeletingLastPathComp
 
 static NSString *shelf(void) {
     const char *home = getenv("HOME");
-    return [@(home ? home : "/nonexistent") stringByAppendingPathComponent:@"Library/Caches/vein/update"];
+    return [@(home ? home : "/nonexistent") stringByAppendingPathComponent:@"Library/Caches/vein-of-sound/update"];
 }
 
 static NSString *staged_app(void) { return [shelf() stringByAppendingPathComponent:kApp]; }
@@ -339,10 +339,12 @@ static int run(NSString *verb) {
     return [verb isEqualToString:@"page"] ? show_page() : 2;
 }
 
-int main(int argc, const char **argv) {
+int vein_update_cmd(const char *verb_c) {
     @autoreleasepool {
-        if (argc == 2 && asked_by_vein()) return run(@(argv[1]));
-        fputs("vein-update is started by vein\n", stderr);
-        return 2;
+        if (!verb_c || !asked_by_vein()) {
+            fputs("vein update is started by vein\n", stderr);
+            return 2;
+        }
+        return run([NSString stringWithUTF8String:verb_c]);
     }
 }

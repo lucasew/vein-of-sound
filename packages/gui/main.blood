@@ -1,12 +1,17 @@
 namespace gui
 
 priv fn exe_dir() -> str needs { std.sys.Process } {
-    let exe = (try std.sys.Process.self_path()).ok() ?? "vein-gui"
+    let exe = (try std.sys.Process.self_path()).ok() ?? "vein"
     std.path.parent(exe) ?? "."
 }
 
+priv fn self_path() -> str needs { std.sys.Process } {
+    let exe = (try std.sys.Process.self_path()).ok() ?? ""
+    if exe.is_empty() { "vein" } else { exe }
+}
+
 priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    if std.sys.Env.var("VEIN_FONTS") is .Some(dir) { return dir }
+    if std.sys.Env.var("VEIN_OF_SOUND_FONTS") is .Some(dir) { return dir }
     let home = exe_dir()
     for dir in ["$home/../Resources/fonts", "assets/fonts"] {
         if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
@@ -14,21 +19,16 @@ priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     "$home/../assets/fonts"
 }
 
-priv fn helper_path(name: str) -> str needs { std.sys.Fs, std.sys.Process } {
-    let path = "${exe_dir()}/$name"
-    if std.sys.Fs.exists(path) ?? false { path } else { "" }
-}
-
 priv fn config_dir() -> str needs { std.sys.Env } {
-    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() { return "$xdg/vein" }
-    "${std.sys.Env.var("HOME") ?? "/tmp"}/.config/vein"
+    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() { return "$xdg/vein-of-sound" }
+    "${std.sys.Env.var("HOME") ?? "/tmp"}/.config/vein-of-sound"
 }
 
 priv fn cache_dir() -> str needs { std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
     if home.is_empty() { return "" }
-    if on_mac() { return "$home/Library/Caches/vein" }
-    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/vein"
+    if on_mac() { return "$home/Library/Caches/vein-of-sound" }
+    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/vein-of-sound"
 }
 
 priv const DNS_TTL_NS: u64 = 300_000_000_000
@@ -38,8 +38,8 @@ priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, s
     let dir = config_dir()
     let s = State { core: core.State.load_dir(dir) }
     s.core.drawer = .Hidden
-    let helper = helper_path("vein-signin")
-    let updater = helper_path("vein-update")
+    let helper = self_path()
+    let updater = self_path()
     if !updater.is_empty() { s.update = .Idle }
     let cache = cache_dir()
     if helper.is_empty() { reload(mut s) } else { greet(mut s) }
@@ -49,7 +49,7 @@ priv fn run_live() -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, s
         fonts: font_dir(),
         save: dir,
         helper,
-        unlocker: helper_path("vein-unlock"),
+        unlocker: self_path(),
         updater,
         cache: if cache.is_empty() { "" } else { "$cache/covers" },
         player: if cache.is_empty() { "" } else { "$cache/player" },
@@ -68,11 +68,11 @@ priv fn shoot_all(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Env, std.
 }
 
 priv fn usage() -> u8 needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("usage: vein-gui [--demo [fixtures]] [--shot [out_dir] [name..]]")
+    std.sys.Stdio.eprintln("usage: vein gui [--demo [fixtures]] [--shot [out_dir] [name..]]")
     1
 }
 
-priv fn dispatch(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks } {
+pub fn dispatch(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.sys.ProcSys, std.os.Libc, http.Client, audio.Native, innertube.JscUnlock, innertube.SixLine, Glass, NowCenter, std.tasks.Tasks } {
     if args.is_empty() { return run_live() }
     match args[0] {
         "--demo" => run_demo(args)
@@ -81,15 +81,4 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { ui.WindowHost, std.sys.Host, std.
     }
 }
 
-pub fn main() -> u8 {
-    let dns_key = std.crypto.SipKey.from_bytes([0x62u8, 0x6c, 0x6f, 0x6f, 0x64, 0x79, 0x6d, 0x31, 0x32, 0x30, 0x32, 0x36, 0x66, 0x61, 0x73, 0x74])
-    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, tls.Unaudited, ui.WindowHost, std.sys.ProcSys, std.os.Libc, std.os.ExitCleanup, audio.Native, innertube.JscUnlock, innertube.SixLine.Live, Glass, NowCenter } {
-        provide { http.HostLookup.CachedWithKey(dns_key, DNS_TTL_NS) } {
-            provide { http.Client.Live } {
-                provide { http.Client.Decompress(MAX_DECOMPRESS_BYTES) } {
-                    dispatch(std.os.args())
-                }
-            }
-        }
-    }
-}
+

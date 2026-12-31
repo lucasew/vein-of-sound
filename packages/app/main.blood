@@ -2,10 +2,10 @@ namespace vein
 
 priv fn config_dir() -> str needs { std.sys.Env } {
     if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() {
-        return "$xdg/vein"
+        return "$xdg/vein-of-sound"
     }
     let home = std.sys.Env.var("HOME") ?? "/tmp"
-    "$home/.config/vein"
+    "$home/.config/vein-of-sound"
 }
 
 priv fn run_cli_search(query: str) -> u8 needs { http.Client, std.sys.Stdio } {
@@ -131,13 +131,41 @@ priv fn dispatch_args(args: Vec<str>) -> u8 needs {
     dispatch_flag(args)
 }
 
+priv fn usage() -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("usage: vein [gui|tui|signin|unlock|update] [args...]")
+    1
+}
+
+pub fn dispatch_top(args: Vec<str>) -> u8 needs {
+    std.sys.Host, std.sys.ProcSys, std.os.Libc, std.os.ExitCleanup,
+    std.tasks.Tasks, std.sys.Stdio, std.mem.Arena, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys,
+    ui.WindowHost, gui.Glass, gui.NowCenter, http.Client, audio.Native,
+    innertube.JscUnlock, innertube.SixLine, helpers.MacHelpers
+} {
+    if args.is_empty() { return gui.dispatch([]) }
+    match args[0] {
+        "gui" => gui.dispatch(args.slice(1, args.len()))
+        "tui" => dispatch_args(args.slice(1, args.len()))
+        "signin" => helpers.dispatch_signin(args.slice(1, args.len()))
+        "unlock" => helpers.dispatch_unlock(args.slice(1, args.len()))
+        "update" => helpers.dispatch_update(args.slice(1, args.len()))
+        "--shot" => gui.dispatch(args)
+        "--demo" | "--replay" | "--bench" | "--growth" | "--search" | "--live-check" => dispatch_args(args)
+        "-h" | "--help" | "help" => usage()
+        _ => usage()
+    }
+}
+
 pub fn main() -> u8 {
     let dns_key = std.crypto.SipKey.from_bytes([0x62u8, 0x6c, 0x6f, 0x6f, 0x64, 0x79, 0x6d, 0x31, 0x32, 0x30, 0x32, 0x36, 0x66, 0x61, 0x73, 0x74])
     provide {
         std.sys.Host,
         std.tasks.PoolTasks,
+        std.mem.Arena,
         http.DnsLookup,
         tls.Unaudited,
+        ui.WindowHost,
+        std.sys.ProcSys,
         std.os.Libc,
         std.os.ExitCleanup,
         terminal.HostSys,
@@ -146,11 +174,14 @@ pub fn main() -> u8 {
         audio.Native,
         innertube.JscUnlock,
         innertube.SixLine.Live,
+        gui.Glass,
+        gui.NowCenter,
+        helpers.MacHelpers,
     } {
         provide { http.HostLookup.CachedWithKey(dns_key, 300_000_000_000u64) } {
             provide { http.Client.Live } {
                 provide { http.Client.Decompress(8 * 1024 * 1024) } {
-                    dispatch_args(std.os.args())
+                    dispatch_top(std.os.args())
                 }
             }
         }

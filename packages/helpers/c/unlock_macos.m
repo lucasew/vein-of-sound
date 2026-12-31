@@ -11,7 +11,12 @@ static NSString *read_text(NSString *path) {
 
 static NSString *solver_part(NSString *name) {
     NSString *home = NSProcessInfo.processInfo.arguments[0].stringByResolvingSymlinksInPath.stringByDeletingLastPathComponent;
-    return read_text([home stringByAppendingPathComponent:[@"../Resources/solver" stringByAppendingPathComponent:name]]);
+    for (NSString *base in @[@"../Resources/solver", @"../assets/solver", @"../../assets/solver"]) {
+        NSString *text = read_text([[home stringByAppendingPathComponent:base] stringByAppendingPathComponent:name]);
+        if (text) return text;
+    }
+    NSString *cwd = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:@"assets/solver"];
+    return read_text([cwd stringByAppendingPathComponent:name]);
 }
 
 static NSDictionary *solve(NSDictionary *request) {
@@ -61,12 +66,16 @@ static int unlock(NSString *script, NSString *signature, NSString *pace) {
     return fflush(stdout) == 0 ? 0 : 1;
 }
 
-int main(void) {
+int vein_unlock_prepare(const char *raw_c, const char *out_c) {
     @autoreleasepool {
-        NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
-        if (args.count == 4 && [args[1] isEqualToString:@"prepare"]) return prepare(args[2], args[3]);
-        if (args.count == 5 && [args[1] isEqualToString:@"unlock"]) return unlock(args[2], args[3], args[4]);
-        fputs("usage: vein-unlock prepare PLAYER OUT | unlock SCRIPT SIGNATURE PACE\n", stderr);
-        return 2;
+        if (!raw_c || !out_c) return 1;
+        return prepare([NSString stringWithUTF8String:raw_c], [NSString stringWithUTF8String:out_c]);
+    }
+}
+
+int vein_unlock_solve(const char *script_c, const char *sig_c, const char *pace_c) {
+    @autoreleasepool {
+        if (!script_c || !sig_c || !pace_c) return 1;
+        return unlock([NSString stringWithUTF8String:script_c], [NSString stringWithUTF8String:sig_c], [NSString stringWithUTF8String:pace_c]);
     }
 }

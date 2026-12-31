@@ -4,7 +4,7 @@
 #include <libproc.h>
 #include <unistd.h>
 
-static NSString *const kService = @"vein";
+static NSString *const kService = @"vein-of-sound";
 static NSString *const kAccount = @"youtube-music";
 static NSString *const kStart = @"https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 
@@ -179,13 +179,13 @@ static int run_window(void) {
     return 1;
 }
 
-int main(int argc, const char **argv) {
+int vein_signin_cmd(const char *verb_c) {
     @autoreleasepool {
-        if (argc != 2 || !asked_by_vein()) {
-            fputs("vein-signin is started by vein\n", stderr);
+        if (!verb_c || !asked_by_vein()) {
+            fputs("vein signin is started by vein\n", stderr);
             return 2;
         }
-        NSString *verb = @(argv[1]);
+        NSString *verb = [NSString stringWithUTF8String:verb_c];
         if ([verb isEqualToString:@"signin"]) return run_window();
         if ([verb isEqualToString:@"session"]) return hand_over(vault_load());
         if ([verb isEqualToString:@"signout"]) return vault_clear() ? 0 : 1;

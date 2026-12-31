@@ -57,7 +57,7 @@ The Mac app updates itself. It asks GitHub for a newer version when it opens and
 sudo apt install ./Vein-of-Sound-*.deb
 ```
 
-Vein of Sound is then in your applications menu, and `vein` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Vein of Sound. On other systems, build it from source as described below.
+Vein of Sound is then in your applications menu. `vein` opens the desktop app and `vein tui` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Vein of Sound. On other systems, build it from source as described below.
 
 ## Build from source
 
@@ -69,11 +69,12 @@ Install Blood, the Xcode Command Line Tools, zig and Go, then:
 
 ```sh
 scripts/ffmpeg-macos
-blood build gui.main --opt 3 -o out/vein-gui && ./out/vein-gui
-blood build vein.main --opt 3 -o out/vein && ./out/vein
+blood build vein.main --opt 3 -o out/vein
+./out/vein gui   # desktop
+./out/vein tui   # terminal
 ```
 
-The first line is the desktop app, the second the terminal one. Signing in needs the packaged app: `scripts/package-dmg.sh` builds `artifacts/Vein-of-Sound-<version>.dmg` (set `VERSION` when not on a tag).
+`./out/vein gui` opens the desktop app and `./out/vein tui` the terminal one. Signing in needs the packaged app: `scripts/package-dmg.sh` builds `artifacts/Vein-of-Sound-<version>.dmg` (set `VERSION` when not on a tag).
 
 ### Linux
 
@@ -81,21 +82,13 @@ The dev container has everything needed:
 
 ```sh
 devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . blood build gui.main --opt 3 -o out/vein-gui
-devcontainer exec --workspace-folder . ./out/vein-gui
+devcontainer exec --workspace-folder . blood build vein.main --opt 3 -o out/vein
+devcontainer exec --workspace-folder . ./out/vein gui
 ```
 
-Use `vein.main` and `out/vein` for the terminal version.
+`./out/vein tui` starts the terminal version. All modes live in the same binary: `vein gui`, `vein tui`, `vein signin`, `vein unlock`, `vein update`.
 
-Signing in needs `vein-signin` next to the desktop app, and a desktop session with a keyring, so run the app outside the container. Premium's 256 kbps streams need `vein-unlock` next to it too:
-
-```sh
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-secret-1
-install -m 755 linux/vein-signin linux/vein-unlock out/
-./out/vein-gui
-```
-
-The package names are for Ubuntu and Debian. The session is kept in your keyring. Without `vein-signin` the app opens as a guest.
+Signing in needs a desktop session with a keyring, so run the app outside the container. The Linux build embeds the helper scripts in the `vein` binary; they are started with `vein signin` and `vein unlock`. The package names are for Ubuntu and Debian.
 
 If [yt-dlp](https://github.com/yt-dlp/yt-dlp) is installed, Vein of Sound falls back to it for songs it cannot open itself.
 
@@ -103,7 +96,7 @@ On x86-64, `scripts/package-linux` builds the `.deb` for x86-64-v2, so that it a
 
 ### Try it offline
 
-`--demo fixtures` opens either interface with sample data. `./out/vein --search "clair de lune"` prints search results and exits.
+`vein gui --demo fixtures` or `vein tui --demo fixtures` opens either interface with sample data. `./out/vein --search "clair de lune"` prints search results and exits.
 
 ## Keys
 
@@ -151,7 +144,7 @@ scripts/quality
 blood test
 ```
 
-`scripts/test-macos` tests the Mac helpers, `scripts/perf` measures speed, and `scripts/live-check` searches YouTube Music and plays a few seconds of a real song without sound. `./out/vein-gui --shot out/shots` saves pictures of the main screens.
+`scripts/test-macos` tests the Mac helpers, `scripts/perf` measures speed, and `scripts/live-check` searches YouTube Music and plays a few seconds of a real song without sound. `./out/vein gui --shot out/shots` saves pictures of the main screens.
 
 - [Architecture](docs/architecture.md): how the packages fit together
 - [Releasing](docs/releasing.md): how a signed Mac release is made

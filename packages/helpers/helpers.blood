@@ -1,0 +1,113 @@
+namespace helpers
+
+pub shareable extern service MacHelpers {
+    fn signin(verb: std.ffi.CStr) -> i32 = "vein_signin_cmd";
+    fn update(verb: std.ffi.CStr) -> i32 = "vein_update_cmd";
+    fn unlock_prepare(raw: std.ffi.CStr, out: std.ffi.CStr) -> i32 = "vein_unlock_prepare";
+    fn unlock_solve(script: std.ffi.CStr, sig: std.ffi.CStr, pace: std.ffi.CStr) -> i32 = "vein_unlock_solve";
+}
+
+priv fn is_mac() -> bool { std.os.target() == .MacOs }
+
+priv fn exe_dir() -> str needs { std.sys.Process } {
+    let exe = (try std.sys.Process.self_path()).ok() ?? "vein"
+    std.path.parent(exe) ?? "."
+}
+
+priv fn solver_dir() -> str needs { std.sys.Process, std.sys.Fs } {
+    let home = exe_dir()
+    for dir in ["$home/../assets/solver", "$home/../Resources/solver", "assets/solver"] {
+        if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
+    }
+    "$home/../assets/solver"
+}
+
+priv fn version_file() -> str needs { std.sys.Process, std.sys.Env } {
+    if std.sys.Env.var("VEIN_OF_SOUND_VERSION_FILE") is .Some(path) && !path.is_empty() {
+        return path
+    }
+    "${exe_dir()}/../version"
+}
+
+priv fn mac_signin(verb: str) -> u8 needs { std.mem.Arena, MacHelpers } {
+    let cv = (try std.ffi.CStr.from_str(verb)).ok() ?? return 2
+    MacHelpers.signin(cv).to_u8()
+}
+
+priv fn mac_update(verb: str) -> u8 needs { std.mem.Arena, MacHelpers } {
+    let cv = (try std.ffi.CStr.from_str(verb)).ok() ?? return 2
+    MacHelpers.update(cv).to_u8()
+}
+
+priv fn mac_unlock_prepare(raw: str, out: str) -> u8 needs { std.mem.Arena, MacHelpers } {
+    let cr = (try std.ffi.CStr.from_str(raw)).ok() ?? return 2
+    let co = (try std.ffi.CStr.from_str(out)).ok() ?? return 2
+    MacHelpers.unlock_prepare(cr, co).to_u8()
+}
+
+priv fn mac_unlock_solve(script: str, sig: str, pace: str) -> u8 needs { std.mem.Arena, MacHelpers } {
+    let cs = (try std.ffi.CStr.from_str(script)).ok() ?? return 2
+    let cg = (try std.ffi.CStr.from_str(sig)).ok() ?? return 2
+    let cp = (try std.ffi.CStr.from_str(pace)).ok() ?? return 2
+    MacHelpers.unlock_solve(cs, cg, cp).to_u8()
+}
+
+priv fn linux_run(script: str, args: Vec<str>, solver: str, version: str) -> u8 needs {
+    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio
+} {
+    let python = std.sys.which("python3", .AllowScripts) ?? "/usr/bin/python3"
+    let argv: Vec<str> = [python.clone(), "-I", "-c", script.clone()]
+    for a in args { argv.push(a.clone()) }
+    let base = std.sys.Env.snapshot()
+    let with_solver = std.sys.EnvMap.set(base, "VEIN_OF_SOUND_SOLVER", solver) ?? std.sys.EnvMap.empty()
+    let env = std.sys.EnvMap.set(with_solver, "VEIN_OF_SOUND_VERSION_FILE", version) ?? std.sys.EnvMap.empty()
+    try { std.sys.exec_replace(python, argv, env)? } catch {
+        _ => {
+            std.sys.Stdio.eprintln("vein: could not start python3")
+            return 1
+        }
+    }
+    1
+}
+
+pub fn dispatch_signin(args: Vec<str>) -> u8 needs {
+    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio, std.mem.Arena, MacHelpers
+} {
+    let verb = if args.is_empty() { "signin" } else { args[0].clone() }
+    if is_mac() { return mac_signin(verb) }
+    let run_args: Vec<str> = [verb]
+    linux_run(SIGNIN_PY, run_args, "", "")
+}
+
+pub fn dispatch_update(args: Vec<str>) -> u8 needs {
+    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio, std.mem.Arena, MacHelpers
+} {
+    let verb = if args.is_empty() { "usage" } else { args[0].clone() }
+    if is_mac() {
+        if verb == "usage" {
+            std.sys.Stdio.eprintln("usage: vein update check | fetch | install | page")
+            return 2
+        }
+        return mac_update(verb)
+    }
+    let file = version_file()
+    let run_args: Vec<str> = [verb]
+    linux_run(UPDATE_PY, run_args, "", file)
+}
+
+pub fn dispatch_unlock(args: Vec<str>) -> u8 needs {
+    std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.os.Libc, std.sys.Stdio, std.mem.Arena, MacHelpers
+} {
+    if is_mac() {
+        if args.len() == 3 && args[0] == "prepare" {
+            return mac_unlock_prepare(args[1].clone(), args[2].clone())
+        }
+        if args.len() == 4 && args[0] == "unlock" {
+            return mac_unlock_solve(args[1].clone(), args[2].clone(), args[3].clone())
+        }
+        std.sys.Stdio.eprintln("usage: vein unlock prepare PLAYER OUT | unlock SCRIPT SIGNATURE PACE")
+        return 2
+    }
+    let solver = solver_dir()
+    linux_run(UNLOCK_PY, args, solver, "")
+}

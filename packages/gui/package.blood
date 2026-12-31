@@ -1,7 +1,6 @@
 Package {
     name: "gui"
     version: "0.1.0"
-    entry: "gui.main"
     ffi: Ffi {
         symbols: ["bym_glass_*", "bym_now_*"]
         linux: Link {

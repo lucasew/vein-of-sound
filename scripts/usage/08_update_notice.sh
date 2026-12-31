@@ -2,18 +2,24 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+mkdir -p out
+if [ ! -x out/vein ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/vein 2>/dev/null)" ]; then
+  blood build vein.main --opt 1 -o out/vein >/dev/null
+fi
+
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/bin"
-sed "s|^FEED = .*|FEED = \"file://$dir/latest.json\"|" linux/vein-update >"$dir/bin/vein-update"
-chmod +x "$dir/bin/vein-update"
+cp out/vein "$dir/bin/vein"
 echo 1.0.9 >"$dir/version"
+export VEIN_FEED="file://$dir/latest.json"
+export VEIN_OF_SOUND_VERSION_FILE="$dir/version"
 
 both='{"name":"Vein-of-Sound-amd64.deb"},{"name":"Vein-of-Sound-arm64.deb"}'
 announce() { printf '{"tag_name":"%s","assets":[%s]}' "$1" "$2" >"$dir/latest.json"; }
 expect() {
   local got
-  got="$("$dir/bin/vein-update" check 2>"$dir/why" || true)"
+  got="$("$dir/bin/vein" update check 2>"$dir/why" || true)"
   [ "$got" = "$1" ] || { echo "$2: said '$got', not '$1'"; exit 1; }
   [ -n "$got" ] || [ "$(wc -l <"$dir/why")" = 1 ] || { echo "$2: not refused in one line"; exit 1; }
 }
@@ -40,7 +46,7 @@ expect "" "own version unknown"
 printf '#!/bin/sh\necho "$1" >"%s/opened"\nexec sleep 8\n' "$dir" >"$dir/bin/xdg-open"
 chmod +x "$dir/bin/xdg-open"
 start=$SECONDS
-[ -z "$(PATH="$dir/bin:$PATH" "$dir/bin/vein-update" page)" ]
+[ -z "$(PATH="$dir/bin:$PATH" "$dir/bin/vein" update page)" ]
 [ $((SECONDS - start)) -lt 5 ] || { echo "page: waited for the browser"; exit 1; }
 for _ in $(seq 50); do [ -s "$dir/opened" ] && break; sleep 0.1; done
 [ "$(cat "$dir/opened")" = https://github.com/lucasew/vein-of-sound/releases/latest ]

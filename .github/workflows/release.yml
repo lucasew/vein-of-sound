@@ -97,18 +97,16 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
       - name: Build the dev container
-        run: docker build -t vein-dev .devcontainer
+        run: docker build -t vein-of-sound-dev .devcontainer
       - name: Build the package with our own FFmpeg
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           ARCH: ${{ matrix.arch }}
         run: |
           version="${TAG#v}"
-          docker run --rm --user root -e HOME=/home/ubuntu -e VERSION="$version" -v "$PWD:/work" -w /work vein-dev \
+          docker run --rm --user root -e HOME=/home/ubuntu -e VERSION="$version" -v "$PWD:/work" -w /work vein-of-sound-dev \
             bash -ec 'blood pkg fetch
               scripts/ffmpeg
-              ln -sfn "$PWD"/out/ffmpeg/include/* /usr/local/include/
-              ln -sfn "$PWD"/out/ffmpeg/lib/lib* /usr/local/lib/
               scripts/package-linux'
           mkdir -p release
           cp "out/Vein-of-Sound-$ARCH.deb" "release/Vein-of-Sound-$ARCH.deb"

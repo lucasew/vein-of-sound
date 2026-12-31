@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
 
 case "$(uname -s)" in
-  Darwin) system=(--enable-securetransport --extra-cflags=-mmacosx-version-min=15.0 --extra-ldflags=-mmacosx-version-min=15.0) ;;
-  Linux) system=(--enable-gnutls) ;;
+  Darwin)
+    system=(--enable-shared --disable-static --enable-securetransport --extra-cflags=-mmacosx-version-min=15.0 --extra-ldflags=-mmacosx-version-min=15.0)
+    ;;
+  Linux)
+    system=(--enable-static --disable-shared --enable-pic --enable-gnutls)
+    ;;
   *) echo "ffmpeg: run this on a Mac or on Linux" >&2; exit 1 ;;
 esac
 
@@ -14,7 +19,11 @@ SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 PREFIX="$PWD/out/ffmpeg"
 STAMP="$PREFIX/.built-$(shasum -a 256 "$0" | cut -c1-16)"
 
-[ -f "$STAMP" ] && exit 0
+if [ -f "$STAMP" ]; then
+  if [ "$(uname -s)" != Linux ] || [ -d packages/audio/lindeps/include ]; then
+    exit 0
+  fi
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -24,7 +33,7 @@ tar -xf "$work/ffmpeg.tar.xz" -C "$work"
 cd "$work/ffmpeg-$VERSION"
 
 rm -rf "$PREFIX"
-./configure --prefix="$PREFIX" --cc=clang --enable-shared --disable-static \
+./configure --prefix="$PREFIX" --cc=clang \
   --disable-autodetect --disable-everything --disable-programs --disable-doc --disable-debug \
   --disable-avdevice --disable-avfilter --disable-swscale \
   --enable-protocol=file,http,https,tcp,tls \
@@ -35,5 +44,14 @@ rm -rf "$PREFIX"
 make -j"$(getconf _NPROCESSORS_ONLN)" install >>"$work/log" 2>&1 || { tail -40 "$work/log" >&2; exit 1; }
 cp COPYING.LGPLv2.1 "$PREFIX/FFmpeg-LGPL.txt"
 cp "$work/ffmpeg.tar.xz" "$PREFIX/ffmpeg-$VERSION.tar.xz"
+if [ "$(uname -s)" = Linux ]; then
+  cd "$root"
+  rm -rf packages/audio/lindeps
+  mkdir -p packages/audio/lindeps/lib
+  cp -aL "$PREFIX/include" packages/audio/lindeps/include
+  for f in "$PREFIX"/lib/*.a; do
+    cp -L "$f" packages/audio/lindeps/lib/
+  done
+fi
 touch "$STAMP"
 echo "out/ffmpeg (FFmpeg $VERSION, audio only, LGPL)"

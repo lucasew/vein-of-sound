@@ -1,5 +1,5 @@
 {
-  "name": "vein-dev",
+  "name": "vein-of-sound-dev",
   "build": {
     "dockerfile": "Dockerfile"
   },

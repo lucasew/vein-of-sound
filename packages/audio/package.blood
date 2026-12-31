@@ -10,8 +10,9 @@ Package {
         }
         linux: Link {
             c_sources: ["c/sink_linux.c"]
-            libs: ["avformat", "avcodec", "avutil", "swresample", "pulse-simple", "pulse"]
-            ld_flags: ["-pthread", "-L/usr/local/lib"]
+            include_dirs: ["c", "lindeps/include"]
+            libs: ["avformat", "avcodec", "swresample", "avutil", "gnutls", "pulse-simple", "pulse", "m"]
+            ld_flags: ["-pthread", "-Llindeps/lib"]
         }
         macos: Link {
             c_sources: ["c/sink_macos.c", "c/mac_cross_frameworks.c"]

@@ -2,7 +2,7 @@
 Type=Application
 Name=Vein of Sound
 Comment=YouTube Music without the browser
-Exec=vein-gui
-Icon=vein
+Exec=vein gui
+Icon=vein-of-sound
 Categories=AudioVideo;Audio;Player;
-StartupWMClass=vein-gui
+StartupWMClass=vein

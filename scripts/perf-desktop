@@ -416,12 +416,12 @@ def measure_unlock(app_dir, tmp):
         check=True,
     )
     out = json.loads(subprocess.check_output([str(exe), str(player)], text=True))
-    helper = app_dir / "Contents/MacOS/vein-unlock"
+    helper = app_dir / "Contents/MacOS/vein"
     if helper.exists():
         cli = []
         for _ in range(5):
             t0 = time.perf_counter()
-            subprocess.run([str(helper), "unlock", str(player), "sig_abc123", "pace_xyz9"], capture_output=True, check=True)
+            subprocess.run([str(helper), "unlock", "unlock", str(player), "sig_abc123", "pace_xyz9"], capture_output=True, check=True)
             cli.append((time.perf_counter() - t0) * 1000.0)
         out["unlock_cli_ms"] = round(statistics.median(cli), 2)
     return out

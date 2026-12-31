@@ -4,12 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 mkdir -p out
-if [ ! -x out/vein-gui ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/vein-gui 2>/dev/null)" ]; then
-  blood build gui.main --opt 3 -o out/vein-gui >/dev/null
+if [ ! -x out/vein ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/vein 2>/dev/null)" ]; then
+  blood build vein.main --opt 3 -o out/vein >/dev/null
 fi
 
 rm -f out/shots/{home,search,lyrics,palette}.png
-./out/vein-gui --shot out/shots 2>/dev/null
+./out/vein gui --shot out/shots 2>/dev/null
 python3 - <<'PY'
 import json, shutil, struct, subprocess, tempfile, zlib
 from itertools import accumulate
@@ -40,7 +40,7 @@ def draw_words(lines):
         shelf = lyrics["contents"]["sectionListRenderer"]["contents"][0]["musicDescriptionShelfRenderer"]
         shelf["description"]["runs"] = [{"text": "\r\n".join(lines)}]
         page.write_text(json.dumps(lyrics))
-        subprocess.run([Path("out/vein-gui").resolve(), "--shot", tmp, "lyrics"], cwd=tmp, check=True, stderr=subprocess.DEVNULL)
+        subprocess.run([Path("out/vein").resolve(), "gui", "--shot", tmp, "lyrics"], cwd=tmp, check=True, stderr=subprocess.DEVNULL)
         return read(Path(tmp, "lyrics.png"))[1]
 
 

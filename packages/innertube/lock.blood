@@ -66,9 +66,20 @@ priv fn Lock.drop_old(l: Lock, id: str) needs { std.sys.Fs } {
     }
 }
 
+pub fn builtin_helper(helper: str) -> bool {
+    let name = std.path.file_name(helper) ?? helper
+    name == "vein" || name == "vein-of-sound" || name == "vein-gui"
+}
+
 priv fn Lock.ask(l: Lock, move args: Vec<str>) -> Option<str> needs { std.sys.Process } {
     let cmd = std.sys.command(l.helper)
-    cmd.args = move args
+    if builtin_helper(l.helper) {
+        let wrapped: Vec<str> = ["unlock"]
+        for a in move args { wrapped.push(move a) }
+        cmd.args = move wrapped
+    } else {
+        cmd.args = move args
+    }
     let .Some(out) = (try std.sys.Process.run(cmd)).ok() else { return .None }
     if out.status is .Code { code: 0 } { .Some(out.stdout.clone()) } else { .None }
 }
@@ -112,7 +123,7 @@ pub fn Lock.jam(mut l: Lock) needs { std.sys.Fs } {
 pub fn Lock.turned(mut l: Lock) { l.strikes = 0 }
 
 priv fn uses_native_unlock(helper: str) -> bool {
-    helper == "vein-unlock" || helper.ends_with("/vein-unlock")
+    builtin_helper(helper) || helper == "vein-unlock" || helper.ends_with("/vein-unlock")
 }
 
 priv fn unlock_native(script: str, sig: str, pace: str) -> Option<str> needs { JscUnlock } {

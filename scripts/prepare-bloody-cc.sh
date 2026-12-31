@@ -156,7 +156,7 @@ EOF
 chmod +x "$prefix/bin/blood-cc"
 
 src="$cache/bloody-apps-src-$commit"
-if [[ -f "$src/package.blood" ]] && ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+if [[ -f "$src/package.blood" ]] && { ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq 'macstubs/frameworks' "$src/src/mac_ffi.blood"; }; then
   rm -rf "$src"
 fi
 if [[ ! -f "$src/package.blood" ]]; then
@@ -193,16 +193,16 @@ fi
 # Patch the pure-Blood macOS host: expand the uploaded-image slot table and
 # cache each upload as a BGRA CGImage in DeviceRGB, avoiding a full-frame
 # Display P3 color conversion on every presentation.
-if ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+if ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq 'macstubs/frameworks' "$src/src/mac_ffi.blood"; then
   patch -p1 -d "$src" --batch < "$root/scripts/bloody-apps-mac-host.patch"
 fi
-if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood" || ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood"; then
+if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood" || ! grep -Fq 'pub cg: u64' "$src/src/mac_ffi.blood" || ! grep -Fq 'macstubs/frameworks' "$src/src/mac_ffi.blood"; then
   echo "prepare-bloody-cc: failed to patch mac host" >&2
   exit 1
 fi
 
 cli="$prefix/bin/bloody-apps"
-cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256|mac_cg_cache=1"
+cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256|mac_cg_cache=2|mac_frameworks=2"
 if [[ ! -x "$cli" || "$(cat "$prefix/bloody-apps.stamp" 2>/dev/null || true)" != "$cli_stamp" ]]; then
   tmpcli="$prefix/bin/bloody-apps.tmp"
   rm -f "$tmpcli"
