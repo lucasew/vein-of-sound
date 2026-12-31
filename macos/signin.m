@@ -44,7 +44,9 @@ static NSString *path_of(pid_t pid) {
 
 static BOOL asked_by_bloodym(void) {
     NSString *home = path_of(getpid()).stringByDeletingLastPathComponent;
-    return [path_of(getppid()) isEqualToString:[home stringByAppendingPathComponent:@"bloodym-gui"]];
+    NSString *parent = path_of(getppid());
+    return [parent isEqualToString:[home stringByAppendingPathComponent:@"bloodym-gui"]] ||
+           [parent isEqualToString:[home stringByAppendingPathComponent:@"Bloodym"]];
 }
 
 static int hand_over(NSString *cookie) {

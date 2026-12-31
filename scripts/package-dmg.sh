@@ -62,6 +62,47 @@ if [[ -f "$root/out/ffmpeg-macos/FFmpeg-LGPL.txt" ]]; then
 fi
 cp LICENSE THIRD-PARTY.md "$resources/"
 
+build_helper() {
+  local src="$1" out="$2"
+  shift 2
+  "$zig" cc -target aarch64-macos.15.0 -isysroot "$sdk" \
+    -I "$sdk/usr/include" -F "$sdk/System/Library/Frameworks" \
+    -iframework "$sdk/System/Library/Frameworks" \
+    -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -mmacosx-version-min=15.0 \
+    -Wl,-undefined,dynamic_lookup -L "$stubs" -lobjc "$@" \
+    "$root/macos/$src" -o "$out"
+}
+
+if [[ "$mode" != "--smoke" ]]; then
+  sdk="${MACOS_SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/rterm/MacOSX14.5.sdk}"
+  zig="${ZIG_REAL:-$(command -v zig || true)}"
+  if [[ -z "$zig" || ! -d "$sdk" ]]; then
+    echo "package-dmg: needs zig and a macOS SDK (set MACOS_SDK)" >&2
+    exit 1
+  fi
+  stubs="$root/build/macos-stubs"
+  rm -rf "$stubs"
+  mkdir -p "$stubs"
+  cat >"$stubs/libobjc.tbd" <<'TBD'
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos, arm64-macos ]
+install-name: '/usr/lib/libobjc.A.dylib'
+exports:
+  - targets: [ x86_64-macos, arm64-macos ]
+    symbols: [ _OBJC_EHTYPE_id, _objc_msgSend, _objc_getClass, _sel_registerName, _objc_autoreleasePoolPush, _objc_autoreleasePoolPop, _objc_begin_catch, _objc_end_catch, _objc_release, _objc_retain ]
+...
+TBD
+  cp "$stubs/libobjc.tbd" "$stubs/libobjc.A.tbd"
+  build_helper signin.m "$helpers/bloodym-signin" \
+    -framework Cocoa -framework WebKit -framework Security
+  build_helper unlock.m "$helpers/bloodym-unlock" \
+    -framework Foundation -framework JavaScriptCore
+  build_helper update.m "$helpers/bloodym-update" \
+    -framework Foundation -framework Security
+  chmod +x "$helpers"/bloodym-*
+fi
+
 flags=(
   -version "$version"
   -output "$dmg"

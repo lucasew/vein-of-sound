@@ -187,8 +187,24 @@ if ! grep -Fq 'raw.contains("examples_shared") {' "$src/src/build.blood"; then
   exit 1
 fi
 
+# The pure-Blood macOS host only kept eight uploaded images. Bloodym needs
+# dozens of raster icons plus covers at once, and the GUI caches a failed
+# upload as "no image", so raise the fixed slot table before building the CLI.
+perl -0pi -e '
+  s/const MAC_IMG_SLOTS: u64 = 8u64/const MAC_IMG_SLOTS: u64 = 256u64/;
+  s/\[ImageSlot; 8\]/[ImageSlot; 256]/g;
+  s/while i < 8u64 \{/while i < 256u64 {/g;
+  s/cmalloc\(1024u64\)\n    let sp: std\.ffi\.MutPtr<HostState>/cmalloc(16384u64)\n    let sp: std.ffi.MutPtr<HostState>/;
+' "$src/src/mac_ffi.blood"
+slots="$(perl -e 'print join(", ", ("slot0") x 256)')"
+perl -0pi -e "s/images: \\[slot0(?:, slot0){7}\\]/images: [$slots]/" "$src/src/mac_ffi.blood"
+if ! grep -Fq '[ImageSlot; 256]' "$src/src/mac_ffi.blood"; then
+  echo "prepare-bloody-cc: failed to patch mac image slots" >&2
+  exit 1
+fi
+
 cli="$prefix/bin/bloody-apps"
-cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1"
+cli_stamp="commit=$commit|blood=$blood_bin|keep_refs=1|mac_images=256"
 if [[ ! -x "$cli" || "$(cat "$prefix/bloody-apps.stamp" 2>/dev/null || true)" != "$cli_stamp" ]]; then
   tmpcli="$prefix/bin/bloody-apps.tmp"
   rm -f "$tmpcli"

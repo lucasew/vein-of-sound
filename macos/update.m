@@ -32,7 +32,9 @@ static NSString *path_of(pid_t pid) {
 static NSString *home_dir(void) { return path_of(getpid()).stringByDeletingLastPathComponent; }
 
 static BOOL asked_by_bloodym(void) {
-    return [path_of(getppid()) isEqualToString:[home_dir() stringByAppendingPathComponent:@"bloodym-gui"]];
+    NSString *parent = path_of(getppid());
+    return [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"bloodym-gui"]] ||
+           [parent isEqualToString:[home_dir() stringByAppendingPathComponent:@"Bloodym"]];
 }
 
 static NSString *app_path(void) { return home_dir().stringByDeletingLastPathComponent.stringByDeletingLastPathComponent; }
