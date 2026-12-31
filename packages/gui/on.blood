@@ -139,11 +139,17 @@ priv fn start(mut s: State, play: Play) {
     }
 }
 
+priv fn is_radio_key(key: str) -> bool { key == "search" || key.starts_with("shelf:") }
+
 priv fn play_from(mut s: State, key: str, move tracks: Vec<u32>, at: u64) {
-    if tracks.is_empty() { return }
+    if tracks.is_empty() || at >= tracks.len() { return }
     s.pending = ""
     s.from = key.clone()
-    tell_core(mut s, .PlayListAt { tracks, at })
+    if is_radio_key(key) {
+        tell_core(mut s, .PlayTrack(tracks[at]))
+    } else {
+        tell_core(mut s, .PlayListAt { tracks, at })
+    }
 }
 
 priv fn queue_more(mut s: State, tracks: Vec<core.Track>) {

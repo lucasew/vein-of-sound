@@ -14,11 +14,12 @@ Package {
             ld_flags: ["-pthread", "-L/usr/local/lib"]
         }
         macos: Link {
-            c_sources: ["c/sink_macos.c"]
+            c_sources: ["c/sink_macos.c", "c/mac_cross_frameworks.c"]
+            include_dirs: ["c", "macdeps/include"]
             c_flags: ["-I/opt/homebrew/include"]
             libs: ["avformat", "avcodec", "avutil", "swresample"]
             frameworks: ["AudioToolbox", "CoreAudio"]
-            ld_flags: ["-pthread", "-L/opt/homebrew/lib", "-Wl,-rpath,/opt/homebrew/lib"]
+            ld_flags: ["-pthread", "-L/opt/homebrew/lib", "-Lmacdeps/lib", "-Wl,-rpath,@executable_path/../Frameworks", "-Wl,-rpath,/opt/homebrew/lib"]
         }
     }
 }

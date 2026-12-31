@@ -1,3 +1,4 @@
+#if __has_include(<Cocoa/Cocoa.h>)
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <objc/runtime.h>
@@ -40,3 +41,10 @@ void bym_glass_settle(void) {
 void bym_glass_keep_title_bar(void) {}
 
 int bym_glass_seen(void) { return atomic_load(&glass_seen); }
+
+#else
+/* Cross build with the pure-FFI AppKit host: no Metal layer to tune. */
+void bym_glass_settle(void) {}
+
+int bym_glass_seen(void) { return 1; }
+#endif

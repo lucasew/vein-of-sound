@@ -1,3 +1,4 @@
+#if __has_include(<Foundation/Foundation.h>)
 #include "jsc_unlock.h"
 #import <Foundation/Foundation.h>
 #import <JavaScriptCore/JavaScriptCore.h>
@@ -101,3 +102,16 @@ int32_t bym_jsc_unlock(const char *script, const char *sig, const char *pace, ui
     pthread_mutex_unlock(&g_mu);
     return written;
 }
+
+#else
+#include "jsc_unlock.h"
+
+int32_t bym_jsc_unlock(const char *script, const char *sig, const char *pace, uint8_t *out, int32_t cap) {
+    (void)script;
+    (void)sig;
+    (void)pace;
+    (void)out;
+    (void)cap;
+    return -1;
+}
+#endif

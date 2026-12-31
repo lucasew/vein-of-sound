@@ -116,7 +116,7 @@ test "songs to play and songs ahead go to their own lanes, and the rest to the l
             http.ClientStubCtrl.on_get("/play", 206, "ab")
             let l = lanes.Lanes.open()
             defer l.release()
-            let s = core.State { asks: [.ResolveAndPlay { track_idx: 1, video_id: "p1" }, .Prefetch { video_id: "p2" }, .FetchNext { video_id: "p1" }] }
+            let s = core.State { asks: [.ResolveAndPlay { track_idx: 1, video_id: "p1" }, .Prefetch { video_id: "p2" }, .FetchRadio { video_id: "p1" }] }
             flush_effects(mut s, l)
             let desk = innertube.Desk {}
             assert (l.streams.now.next(mut desk) ?? [])[0] is .StreamResolved { track_idx: 1, .. }
@@ -157,7 +157,7 @@ test "the terminal app names what it could not read and still ends its searches 
         defer l.release()
         l.take(.Core(.Search { query: "a" }))
         l.take(.Core(.FetchLyrics { video_id: "n1" }))
-        l.take(.Core(.FetchNext { video_id: "n1" }))
+        l.take(.Core(.FetchRadio { video_id: "n1" }))
         l.take(.Core(.LoadHome { mood: "" }))
         l.close()
         provide { FromTerminal(wake.waker()) } {

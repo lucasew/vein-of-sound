@@ -180,6 +180,41 @@ test "news from the song before never touches the song that was asked for" {
     assert s.queue.items.len() == 3
 }
 
+test "a standalone song starts its radio and adopts the station around the seed" {
+    let s = State {}
+    let ids = [s.lib.intern(t.clone()) for t in sample_tracks()]
+    on(mut s, .PlayTrack(ids[1]))
+    assert s.radio_pending == "vid2" && s.asks.contains(.FetchRadio { video_id: "vid2" })
+    on(mut s, .RadioLoaded { video_id: "vid2", tracks: [Track { id: "radio-a", title: "A" }, Track { id: "vid2", title: "Seed" }, Track { id: "radio-b", title: "B" }] })
+    assert s.radio_pending.is_empty()
+    assert s.play.track == .Some(ids[1]) && s.queue.current() == .Some(ids[1])
+    assert s.queue.items.len() == 3
+    let up = s.queue.upcoming(5)
+    assert up.len() == 1 && s.lib.tracks[up[0].to_u64()].id == "radio-b"
+}
+
+test "a stale radio answer is dropped and a playlist does not ask for one" {
+    let s = State {}
+    let ids = [s.lib.intern(t.clone()) for t in sample_tracks()]
+    on(mut s, .PlayTrack(ids[0]))
+    on(mut s, .PlayListAt { tracks: [ids[1], ids[2]], at: 0 })
+    assert s.radio_pending.is_empty()
+    s.asks = []
+    on(mut s, .Next)
+    assert !s.asks.contains(.FetchRadio { video_id: "vid3" })
+    on(mut s, .RadioLoaded { video_id: "vid1", tracks: [Track { id: "late", title: "Late" }] })
+    assert s.queue.items.len() == 2 && s.lib.by_id.lookup("late") is .None
+}
+
+test "choosing a search result starts a radio instead of queueing every result" {
+    let s = State {}
+    on(mut s, .SubmitSearch("velvet"))
+    on(mut s, .SearchLoaded { query: "velvet", tracks: sample_tracks() })
+    on(mut s, .ActivateSelected)
+    assert s.queue.items.len() == 1 && s.radio_pending == "vid1"
+    assert s.asks.contains(.FetchRadio { video_id: "vid1" })
+}
+
 test "a link that arrives twice does not start the song again" {
     let s = playing(0)
     resolve(mut s, "vid1")
@@ -209,7 +244,7 @@ test "the next song is resolved once even when selected during prefetch" {
     assert s.asks == [Ask.Prefetch { video_id: "vid2" }]
     s.asks = []
     on(mut s, .Next)
-    assert s.asks == [Ask.ResolveAndPlay { track_idx: 1, video_id: "vid2" }, Ask.FetchNext { video_id: "vid2" }]
+    assert s.asks == [Ask.ResolveAndPlay { track_idx: 1, video_id: "vid2" }]
     s.asks = []
     resolve(mut s, "vid2")
     assert s.orders[s.orders.len() - 1] is .PlayUrl { .. }

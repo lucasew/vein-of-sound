@@ -225,6 +225,7 @@ priv fn song_faces(msg: core.Msg) -> Vec<str> {
         .MixMore { tracks, .. } => faces(tracks)
         .SearchLoaded { tracks, .. } => faces(tracks)
         .NextLoaded { tracks, .. } => faces(tracks)
+        .RadioLoaded { tracks, .. } => faces(tracks)
         _ => []
     }
 }

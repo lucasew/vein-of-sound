@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Cross-build the small audio-only FFmpeg used by the Mac app with zig cc.
+# Output: out/ffmpeg-macos/{include,lib}, copied into packages/audio/macdeps
+# for the staged bloody-apps build.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+VERSION=9.1
+SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+SDK="${MACOS_SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/rterm/MacOSX14.5.sdk}"
+ZIG="${ZIG_REAL:-$(command -v zig || true)}"
+MAKE="${MAKE:-$(command -v gmake || command -v make || true)}"
+NM_BIN="${NM:-$(command -v llvm-nm || command -v nm || true)}"
+if [[ -z "$ZIG" || -z "$MAKE" || -z "$NM_BIN" || ! -d "$SDK" ]]; then
+  echo "ffmpeg-macos: needs zig, make, nm and a macOS SDK (MACOS_SDK)" >&2
+  exit 1
+fi
+ZIG="$(cd "$(dirname "$ZIG")" && pwd)/$(basename "$ZIG")"
+
+PREFIX="$root/out/ffmpeg-macos"
+STAMP="$PREFIX/.built-$(shasum -a 256 "$0" | cut -c1-16)"
+if [[ -f "$STAMP" ]]; then
+  exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+curl -fsSL --retry 5 --retry-all-errors -o "$work/ffmpeg.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"
+echo "$SHA256  $work/ffmpeg.tar.xz" | shasum -a 256 -c - >/dev/null
+tar -xf "$work/ffmpeg.tar.xz" -C "$work"
+
+cat >"$work/maccc.sh" <<EOF
+#!/usr/bin/env bash
+args=(); skip=0; link=1; fw=0
+prev_ver=0
+for a in "\$@"; do
+  if [ "\$skip" = 1 ]; then skip=0; continue; fi
+  if [ "\$prev_ver" = 1 ]; then
+    prev_ver=0
+    case "\$a" in *.*) args+=("\$a") ;; *) args+=("\$a.0.0") ;; esac
+    continue
+  fi
+  case "\$a" in
+    -framework|-F) skip=1; fw=1 ;;
+    -compatibility_version|-current_version) args+=("\$a"); prev_ver=1 ;;
+    --target=*) ;;
+    -Wl,-dynamic*|-Wl,-search_paths_first|-Wl,-headerpad*|-Wl,-dead_strip_dylibs|-Wl,-single_module) ;;
+    -Wl,*,-compatibility_version,*)
+      ver="\${a##*,-compatibility_version,}"
+      base="\${a%,-compatibility_version,*}"
+      case "\$ver" in *.*) ;; *) ver="\$ver.0.0" ;; esac
+      args+=("\${base},-compatibility_version,\$ver") ;;
+    -c|-E|-S|-dumpmachine|--version|-dumpversion) link=0; args+=("\$a") ;;
+    *) args+=("\$a") ;;
+  esac
+done
+extra=()
+if [ "\$link" = 1 ] && [ "\$fw" = 1 ]; then extra=(-Wl,-undefined,dynamic_lookup); fi
+exec "$ZIG" cc -target aarch64-macos.15.0 -isysroot "$SDK" -I "$SDK/usr/include" -F "$SDK/System/Library/Frameworks" -iframework "$SDK/System/Library/Frameworks" "\${extra[@]}" "\${args[@]}"
+EOF
+cat >"$work/hostcc.sh" <<EOF
+#!/usr/bin/env bash
+exec "$ZIG" cc -target x86_64-linux-gnu "\$@"
+EOF
+cat >"$work/ar.sh" <<EOF
+#!/usr/bin/env bash
+exec "$ZIG" ar "\$@"
+EOF
+cat >"$work/ranlib.sh" <<EOF
+#!/usr/bin/env bash
+exec "$ZIG" ranlib "\$@"
+EOF
+chmod +x "$work/maccc.sh" "$work/hostcc.sh" "$work/ar.sh" "$work/ranlib.sh"
+
+cd "$work/ffmpeg-$VERSION"
+rm -rf "$PREFIX"
+./configure --prefix="$PREFIX" --cc="$work/maccc.sh" --cxx="$work/maccc.sh" --host-cc="$work/hostcc.sh" \
+  --ar="$work/ar.sh" --ranlib="$work/ranlib.sh" --nm="$NM_BIN" \
+  --target-os=darwin --arch=aarch64 --enable-cross-compile --disable-asm \
+  --enable-shared --disable-static --install-name-dir=@rpath \
+  --disable-autodetect --disable-everything --disable-programs --disable-doc --disable-debug \
+  --disable-avdevice --disable-avfilter --disable-swscale \
+  --enable-protocol=file,http,https,tcp,tls \
+  --enable-demuxer=mov,matroska,ogg,aac,mp3,wav,flac \
+  --enable-decoder=aac,opus,vorbis,mp3,flac,pcm_s16le \
+  --enable-parser=aac,opus,vorbis,mpegaudio,flac \
+  --enable-securetransport \
+  --extra-cflags='-mmacosx-version-min=15.0' --extra-ldflags='-mmacosx-version-min=15.0' >"$work/log"
+"$MAKE" -j"$(getconf _NPROCESSORS_ONLN)" install STRIP=true >>"$work/log" 2>&1 || { tail -40 "$work/log" >&2; exit 1; }
+cp COPYING.LGPLv2.1 "$PREFIX/FFmpeg-LGPL.txt"
+touch "$STAMP"
+
+rm -rf "$root/packages/audio/macdeps"
+mkdir -p "$root/packages/audio/macdeps/lib"
+cp -aL "$PREFIX/include" "$root/packages/audio/macdeps/include"
+for f in "$PREFIX"/lib/*.dylib; do
+  b="$(basename "$f")"
+  cp -L "$f" "$root/packages/audio/macdeps/lib/$b"
+done
+echo "out/ffmpeg-macos (FFmpeg $VERSION, audio only, LGPL) + packages/audio/macdeps"

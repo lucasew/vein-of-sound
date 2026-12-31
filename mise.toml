@@ -1,0 +1,34 @@
+[tools]
+"github:anomalyco/blood" = "0.0.28"
+zig = "0.16.0"
+go = "1.27.4"
+
+[tasks.install]
+description = "Fetch Blood dependencies and prepare the zig/bloody-apps toolchain"
+run = """
+set -euo pipefail
+blood pkg fetch >/dev/null
+bash scripts/prepare-bloody-cc.sh >/dev/null
+"""
+
+[tasks.test]
+description = "Run the native Blood test suite"
+run = "bash scripts/blood.sh test --release"
+
+[tasks.package]
+description = "Build the Bloodym DMG into artifacts/"
+run = "bash scripts/package-dmg.sh"
+
+[tasks."package:check"]
+description = "Build a DMG from a stub app"
+run = """
+set -euo pipefail
+unformatted="$(gofmt -l packaging/dmg)"
+if [[ -n "$unformatted" ]]; then
+  echo "package:check: gofmt needed:" >&2
+  echo "$unformatted" >&2
+  exit 1
+fi
+go -C packaging/dmg vet ./...
+bash scripts/package-dmg.sh --smoke
+"""
